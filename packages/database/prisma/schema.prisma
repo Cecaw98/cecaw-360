@@ -1,0 +1,1172 @@
+// CECAW 360 — Schéma PostgreSQL (cahier des charges §3, registre docs/business/DECISIONS.md).
+//
+// Principes :
+// - identifiants UUID internes ; les identifiants bancaires externes ne les remplacent jamais ;
+// - dates en UTC (timestamptz) ; montants en Decimal ;
+// - AUCUNE suppression en cascade : les relations utilisent la valeur par défaut (Restrict / SetNull) ;
+// - rapports soumis, versions, addenda, historiques et audit protégés en écriture par des triggers
+//   PostgreSQL (voir la migration « protections_append_only ») ;
+// - les enums reprennent exactement ceux de @cecaw/shared (contrôlé par un test).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================================
+// Enums
+// ============================================================================================
+
+enum RoleCode {
+  AGENT_TERRAIN
+  SUPERVISEUR
+  CHEF_AGENCE
+  RESPONSABLE_REGIONAL
+  RECOUVREMENT
+  CONTROLE_AUDIT
+  DIRECTION_GENERALE
+  ADMIN_FONCTIONNEL
+  ADMIN_IT
+}
+
+enum PermissionScope {
+  OWN
+  AGENCY
+  GLOBAL
+}
+
+enum MissionDomain {
+  PROSPECTION
+  CREDIT
+  RECOVERY
+  GUARANTEE
+  MOBILE_SAVINGS
+  CONTROL
+}
+
+enum MissionStatus {
+  DRAFT
+  PLANNED
+  DECLARED
+  ASSIGNED
+  ACCEPTED
+  IN_PROGRESS
+  REPORT_SUBMITTED
+  CLOSED
+  POSTPONED
+  CANCELLED
+}
+
+enum MissionPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum MissionTargetType {
+  PROSPECT
+  CLIENT
+  LOAN
+  GUARANTEE
+  GUARANTOR
+  LOCATION
+  AGENT
+  MISSION
+}
+
+enum ReportStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum ReportReviewStatus {
+  NOT_REVIEWED
+  REVIEWED
+  COUNTER_VERIFIED
+  REQUIRES_REVIEW
+}
+
+enum GpsCoherenceStatus {
+  ON_SITE_COHERENT
+  OFF_SITE_REVIEW
+  LATE_REPORT
+  GPS_UNAVAILABLE
+  GPS_INACCURATE
+  REFERENCE_UNVERIFIED
+  REQUIRES_REVIEW
+}
+
+enum ReportVersionKind {
+  INITIAL
+  ADDENDUM
+}
+
+enum ProspectStatus {
+  NEW
+  CONTACTED
+  HOT
+  WARM
+  COLD
+  CONVERTED
+  CLOSED
+}
+
+enum SourceSystem {
+  CLOUDBANK
+  AUXOBANK
+  CECAW360
+}
+
+enum CrossReferenceMatchStatus {
+  PROPOSED
+  VALIDATED
+  REJECTED
+}
+
+enum LocationOwnerType {
+  PROSPECT
+  CLIENT
+  GUARANTEE
+  GUARANTOR
+}
+
+enum LocationType {
+  HOME
+  BUSINESS
+  GUARANTEE
+  GUARANTOR_HOME
+  VISIT_SITE
+  OTHER
+}
+
+enum LocationVerificationStatus {
+  DECLARED
+  VISITED
+  VERIFIED
+  DISPUTED
+  OBSOLETE
+}
+
+enum EvidenceType {
+  PHOTO
+  DOCUMENT
+  OTHER
+}
+
+enum CounterVerificationStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum DiscrepancyKind {
+  CONCORDANT
+  DIVERGENT
+  NON_VERIFIABLE
+  INCOMPLET
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  VERIFIED
+  CLOSED
+  OVERDUE
+}
+
+/// D-002 : seuls les résultats de vérification sont stockés ; RECORDED / DUE /
+/// PENDING_VERIFICATION sont déduits des dates à la lecture.
+enum PromiseVerificationOutcome {
+  HONORED
+  PARTIALLY_HONORED
+  NOT_HONORED
+  DISPUTED
+}
+
+enum ImportStatus {
+  PREVIEWED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum TourStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ============================================================================================
+// §3.2 Organisation
+// ============================================================================================
+
+model Region {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  agencies Agency[]
+}
+
+model Agency {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  regionId  String   @db.Uuid
+  address   String?
+  city      String?
+  latitude  Float?
+  longitude Float?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  region          Region            @relation(fields: [regionId], references: [id])
+  zones           Zone[]
+  users           User[]
+  agencyScopes    UserAgencyScope[]
+  clients         ClientReference[]
+  prospects       Prospect[]
+  loans           LoanReference[]
+  debtorSnapshots DebtorSnapshot[]
+  locations       Location[]
+  missions        Mission[]
+  tours           Tour[]
+
+  @@index([regionId])
+}
+
+model Zone {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  agencyId       String   @db.Uuid
+  description    String?
+  polygonGeoJson Json?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  agency   Agency    @relation(fields: [agencyId], references: [id])
+  missions Mission[]
+
+  @@index([agencyId])
+}
+
+// ============================================================================================
+// §3.3 Utilisateurs et habilitations
+// ============================================================================================
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeCode      String    @unique
+  firstName         String
+  lastName          String
+  email             String    @unique
+  phone             String?
+  passwordHash      String
+  active            Boolean   @default(true)
+  agencyId          String?   @db.Uuid
+  supervisorId      String?   @db.Uuid
+  lastLoginAt       DateTime? @db.Timestamptz(3)
+  passwordChangedAt DateTime? @db.Timestamptz(3)
+  /// Protection contre les tentatives répétées (§5.3)
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  archivedAt        DateTime? @db.Timestamptz(3)
+
+  agency       Agency? @relation(fields: [agencyId], references: [id])
+  supervisor   User?   @relation("UserSupervisor", fields: [supervisorId], references: [id])
+  subordinates User[]  @relation("UserSupervisor")
+
+  roles           UserRole[]           @relation("UserRoleUser")
+  rolesAssigned   UserRole[]           @relation("UserRoleAssigner")
+  agencyScopes    UserAgencyScope[]
+  refreshSessions RefreshSession[]
+  devices         DeviceRegistration[]
+  auditEvents     AuditEvent[]
+
+  @@index([agencyId])
+  @@index([supervisorId])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id       String          @id @default(uuid()) @db.Uuid
+  /// Code complet « resource:action:scope » (source : @cecaw/shared)
+  code     String          @unique
+  resource String
+  action   String
+  scope    PermissionScope
+
+  roles RolePermission[]
+
+  @@unique([resource, action, scope])
+}
+
+model UserRole {
+  userId       String   @db.Uuid
+  roleId       String   @db.Uuid
+  assignedAt   DateTime @default(now()) @db.Timestamptz(3)
+  assignedById String?  @db.Uuid
+
+  user       User  @relation("UserRoleUser", fields: [userId], references: [id])
+  role       Role  @relation(fields: [roleId], references: [id])
+  assignedBy User? @relation("UserRoleAssigner", fields: [assignedById], references: [id])
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+/// Périmètre d'agences d'un utilisateur. Un rôle seul ne donne jamais accès à toutes les agences.
+model UserAgencyScope {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  agencyId  String    @db.Uuid
+  validFrom DateTime  @default(now()) @db.Timestamptz(3)
+  validTo   DateTime? @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id])
+  agency Agency @relation(fields: [agencyId], references: [id])
+
+  @@unique([userId, agencyId, validFrom])
+  @@index([agencyId])
+}
+
+/// Jeton de renouvellement : seul son hash SHA-256 est stocké ; révocable (D-008).
+model RefreshSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  tokenHash     String    @unique
+  /// Famille de rotation : réutilisation d'un jeton déjà tourné => toute la famille est révoquée
+  familyId      String    @db.Uuid
+  expiresAt     DateTime  @db.Timestamptz(3)
+  revokedAt     DateTime? @db.Timestamptz(3)
+  revokedReason String?
+  replacedById  String?   @db.Uuid
+  deviceId      String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt    DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model DeviceRegistration {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  deviceId   String
+  deviceName String?
+  platform   String?
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, deviceId])
+}
+
+// ============================================================================================
+// §3.4 Clients et prospects
+// ============================================================================================
+
+model ClientReference {
+  id               String       @id @default(uuid()) @db.Uuid
+  sourceSystem     SourceSystem
+  sourceClientId   String
+  agencyId         String       @db.Uuid
+  displayName      String
+  clientType       String
+  phone            String?
+  status           String
+  /// Agent responsable (affectation pour la portée OWN)
+  assignedAgentId  String?      @db.Uuid
+  sourceSnapshotAt DateTime?    @db.Timestamptz(3)
+  importBatchId    String?      @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+
+  agency          Agency                 @relation(fields: [agencyId], references: [id])
+  importBatch     ImportBatch?           @relation(fields: [importBatchId], references: [id])
+  crossReferences ClientCrossReference[]
+  loans           LoanReference[]
+  debtorSnapshots DebtorSnapshot[]
+  guarantees      GuaranteeReference[]
+  convertedFrom   Prospect[]
+  actions         FollowUpAction[]
+  promises        PaymentPromise[]
+
+  @@unique([sourceSystem, sourceClientId])
+  @@index([agencyId])
+  @@index([assignedAgentId])
+}
+
+model Prospect {
+  id                String         @id @default(uuid()) @db.Uuid
+  reference         String         @unique
+  firstName         String
+  lastName          String
+  businessName      String?
+  phone             String?
+  activity          String?
+  interest          String?
+  qualification     String?
+  agencyId          String         @db.Uuid
+  assignedAgentId   String?        @db.Uuid
+  status            ProspectStatus @default(NEW)
+  convertedClientId String?        @db.Uuid
+  convertedAt       DateTime?      @db.Timestamptz(3)
+  createdById       String?        @db.Uuid
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  archivedAt        DateTime?      @db.Timestamptz(3)
+
+  agency          Agency           @relation(fields: [agencyId], references: [id])
+  convertedClient ClientReference? @relation(fields: [convertedClientId], references: [id])
+
+  @@index([agencyId, status])
+  @@index([assignedAgentId])
+}
+
+/// Rapprochement entre systèmes : jamais de fusion automatique incertaine (§3.4).
+model ClientCrossReference {
+  id               String                    @id @default(uuid()) @db.Uuid
+  clientId         String                    @db.Uuid
+  sourceSystem     SourceSystem
+  externalClientId String
+  matchStatus      CrossReferenceMatchStatus @default(PROPOSED)
+  validatedById    String?                   @db.Uuid
+  validatedAt      DateTime?                 @db.Timestamptz(3)
+  createdAt        DateTime                  @default(now()) @db.Timestamptz(3)
+
+  client ClientReference @relation(fields: [clientId], references: [id])
+
+  @@unique([sourceSystem, externalClientId, clientId])
+}
+
+// ============================================================================================
+// §3.5 Crédits, impayés et garanties
+// ============================================================================================
+
+model LoanReference {
+  id                 String       @id @default(uuid()) @db.Uuid
+  clientId           String       @db.Uuid
+  sourceSystem       SourceSystem
+  sourceLoanId       String
+  agencyId           String       @db.Uuid
+  outstandingBalance Decimal      @db.Decimal(18, 2)
+  loanStatus         String
+  daysPastDue        Int          @default(0)
+  snapshotAt         DateTime     @db.Timestamptz(3)
+  importBatchId      String?      @db.Uuid
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+
+  client          ClientReference      @relation(fields: [clientId], references: [id])
+  agency          Agency               @relation(fields: [agencyId], references: [id])
+  importBatch     ImportBatch?         @relation(fields: [importBatchId], references: [id])
+  debtorSnapshots DebtorSnapshot[]
+  guarantees      GuaranteeReference[]
+  guarantors      GuarantorReference[]
+  promises        PaymentPromise[]
+
+  @@unique([sourceSystem, sourceLoanId])
+  @@index([clientId])
+  @@index([agencyId])
+}
+
+/// Une ligne par crédit en impayé et par date d'arrêté. Les débiteurs se comptent en
+/// DISTINCT clientId sur UN seul snapshotDate (§4.22, règle 6).
+model DebtorSnapshot {
+  id             String       @id @default(uuid()) @db.Uuid
+  snapshotDate   DateTime     @db.Date
+  clientId       String       @db.Uuid
+  loanId         String       @db.Uuid
+  agencyId       String       @db.Uuid
+  overdueAmount  Decimal      @db.Decimal(18, 2)
+  daysPastDue    Int
+  classification String
+  sourceSystem   SourceSystem
+  importBatchId  String?      @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  client      ClientReference @relation(fields: [clientId], references: [id])
+  loan        LoanReference   @relation(fields: [loanId], references: [id])
+  agency      Agency          @relation(fields: [agencyId], references: [id])
+  importBatch ImportBatch?    @relation(fields: [importBatchId], references: [id])
+
+  @@unique([snapshotDate, loanId])
+  @@index([snapshotDate, agencyId, clientId])
+  @@index([clientId])
+}
+
+model GuaranteeReference {
+  id                String       @id @default(uuid()) @db.Uuid
+  sourceSystem      SourceSystem
+  sourceGuaranteeId String
+  loanId            String       @db.Uuid
+  ownerClientId     String?      @db.Uuid
+  guaranteeType     String
+  description       String?
+  addressText       String?
+  snapshotAt        DateTime     @db.Timestamptz(3)
+  importBatchId     String?      @db.Uuid
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+
+  loan        LoanReference    @relation(fields: [loanId], references: [id])
+  ownerClient ClientReference? @relation(fields: [ownerClientId], references: [id])
+  importBatch ImportBatch?     @relation(fields: [importBatchId], references: [id])
+
+  @@unique([sourceSystem, sourceGuaranteeId])
+  @@index([loanId])
+}
+
+model GuarantorReference {
+  id                String       @id @default(uuid()) @db.Uuid
+  sourceSystem      SourceSystem
+  sourceGuarantorId String
+  loanId            String       @db.Uuid
+  name              String
+  phone             String?
+  description       String?
+  importBatchId     String?      @db.Uuid
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+
+  loan        LoanReference @relation(fields: [loanId], references: [id])
+  importBatch ImportBatch?  @relation(fields: [importBatchId], references: [id])
+
+  @@unique([sourceSystem, sourceGuarantorId])
+  @@index([loanId])
+}
+
+// ============================================================================================
+// §3.6 Lieux et localisations
+// ============================================================================================
+
+/// Lieu polymorphique. agencyId est dénormalisé et VALIDÉ contre le propriétaire à l'écriture :
+/// un simple ownerId ne permet jamais d'accéder à une autre agence (§3.6).
+model Location {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  ownerType          LocationOwnerType
+  ownerId            String                     @db.Uuid
+  agencyId           String                     @db.Uuid
+  locationType       LocationType
+  description        String?
+  addressText        String?
+  neighborhood       String?
+  city               String?
+  latitude           Float?
+  longitude          Float?
+  accuracyMeters     Float?
+  verificationStatus LocationVerificationStatus @default(DECLARED)
+  verifiedAt         DateTime?                  @db.Timestamptz(3)
+  verifiedById       String?                    @db.Uuid
+  active             Boolean                    @default(true)
+  createdById        String?                    @db.Uuid
+  createdAt          DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                   @updatedAt @db.Timestamptz(3)
+
+  agency  Agency            @relation(fields: [agencyId], references: [id])
+  history LocationHistory[]
+
+  @@index([ownerType, ownerId])
+  @@index([agencyId])
+}
+
+model LocationHistory {
+  id                String                      @id @default(uuid()) @db.Uuid
+  locationId        String                      @db.Uuid
+  previousLatitude  Float?
+  previousLongitude Float?
+  newLatitude       Float?
+  newLongitude      Float?
+  accuracyMeters    Float?
+  previousStatus    LocationVerificationStatus?
+  newStatus         LocationVerificationStatus?
+  reason            String
+  changedById       String                      @db.Uuid
+  changedAt         DateTime                    @default(now()) @db.Timestamptz(3)
+
+  location Location @relation(fields: [locationId], references: [id])
+
+  @@index([locationId, changedAt])
+}
+
+// ============================================================================================
+// §3.7 Missions et tournées
+// ============================================================================================
+
+model FormTemplate {
+  id         String   @id @default(uuid()) @db.Uuid
+  code       String
+  name       String
+  version    Int
+  schemaJson Json
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  missionTypes MissionType[]
+  reports      Report[]
+
+  @@unique([code, version])
+}
+
+model MissionType {
+  id                       String        @id @default(uuid()) @db.Uuid
+  code                     String        @unique
+  name                     String
+  domain                   MissionDomain
+  requiresGps              Boolean       @default(true)
+  requiresPhoto            Boolean       @default(false)
+  requiresSupervisorReview Boolean       @default(false)
+  /// Mission spontanée démarrable sans validation (D-003)
+  spontaneousAllowed       Boolean       @default(false)
+  formTemplateId           String?       @db.Uuid
+  active                   Boolean       @default(true)
+  createdAt                DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime      @updatedAt @db.Timestamptz(3)
+
+  formTemplate FormTemplate? @relation(fields: [formTemplateId], references: [id])
+  missions     Mission[]
+}
+
+model Mission {
+  id                     String            @id @default(uuid()) @db.Uuid
+  reference              String            @unique
+  missionTypeId          String            @db.Uuid
+  title                  String
+  description            String?
+  agencyId               String            @db.Uuid
+  zoneId                 String?           @db.Uuid
+  targetType             MissionTargetType
+  targetId               String            @db.Uuid
+  locationId             String?           @db.Uuid
+  assignedToId           String?           @db.Uuid
+  plannedById            String?           @db.Uuid
+  scheduledStartAt       DateTime?         @db.Timestamptz(3)
+  scheduledEndAt         DateTime?         @db.Timestamptz(3)
+  priority               MissionPriority   @default(NORMAL)
+  status                 MissionStatus     @default(DRAFT)
+  spontaneous            Boolean           @default(false)
+  spontaneousReason      String?
+  cancellationReason     String?
+  postponedReason        String?
+  /// Justification saisie lors d'une alerte de redondance (D-010)
+  duplicateJustification String?
+  parentMissionId        String?           @db.Uuid
+  startedAt              DateTime?         @db.Timestamptz(3)
+  completedAt            DateTime?         @db.Timestamptz(3)
+  closedAt               DateTime?         @db.Timestamptz(3)
+  createdById            String?           @db.Uuid
+  createdAt              DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @db.Timestamptz(3)
+
+  missionType   MissionType @relation(fields: [missionTypeId], references: [id])
+  agency        Agency      @relation(fields: [agencyId], references: [id])
+  zone          Zone?       @relation(fields: [zoneId], references: [id])
+  parentMission Mission?    @relation("MissionParent", fields: [parentMissionId], references: [id])
+  childMissions Mission[]   @relation("MissionParent")
+
+  assignments           MissionAssignment[]
+  statusHistory         MissionStatusHistory[]
+  tourStops             TourStop[]
+  visits                Visit[]
+  reports               Report[]
+  verificationsAsOrigin CounterVerification[]  @relation("CvOriginalMission")
+  verificationsAsCheck  CounterVerification[]  @relation("CvVerificationMission")
+  actions               FollowUpAction[]
+  promises              PaymentPromise[]
+
+  @@index([agencyId, status, scheduledStartAt])
+  @@index([assignedToId, status, scheduledStartAt])
+  @@index([targetType, targetId])
+  @@index([scheduledStartAt])
+}
+
+/// Historique des affectations : une réaffectation révoque la ligne précédente, rien n'est supprimé.
+model MissionAssignment {
+  id           String    @id @default(uuid()) @db.Uuid
+  missionId    String    @db.Uuid
+  agentId      String    @db.Uuid
+  assignedById String    @db.Uuid
+  assignedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  reason       String?
+
+  mission Mission @relation(fields: [missionId], references: [id])
+
+  @@index([missionId, assignedAt])
+  @@index([agentId])
+}
+
+/// Historique append-only des changements de statut (motifs de report et d'annulation conservés).
+model MissionStatusHistory {
+  id                       String         @id @default(uuid()) @db.Uuid
+  missionId                String         @db.Uuid
+  fromStatus               MissionStatus?
+  toStatus                 MissionStatus
+  action                   String
+  reason                   String?
+  changedById              String         @db.Uuid
+  changedAt                DateTime       @default(now()) @db.Timestamptz(3)
+  /// Ancienne et nouvelle date prévue lors d'un report
+  previousScheduledStartAt DateTime?      @db.Timestamptz(3)
+  newScheduledStartAt      DateTime?      @db.Timestamptz(3)
+
+  mission Mission @relation(fields: [missionId], references: [id])
+
+  @@index([missionId, changedAt])
+}
+
+model Tour {
+  id              String     @id @default(uuid()) @db.Uuid
+  agencyId        String     @db.Uuid
+  assignedAgentId String     @db.Uuid
+  plannedDate     DateTime   @db.Date
+  status          TourStatus @default(PLANNED)
+  description     String?
+  createdById     String?    @db.Uuid
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+
+  agency Agency     @relation(fields: [agencyId], references: [id])
+  stops  TourStop[]
+
+  @@index([agencyId, plannedDate])
+  @@index([assignedAgentId, plannedDate])
+}
+
+model TourStop {
+  id               String    @id @default(uuid()) @db.Uuid
+  tourId           String    @db.Uuid
+  missionId        String    @db.Uuid
+  sequence         Int
+  plannedArrivalAt DateTime? @db.Timestamptz(3)
+
+  tour    Tour    @relation(fields: [tourId], references: [id])
+  mission Mission @relation(fields: [missionId], references: [id])
+
+  @@unique([tourId, sequence])
+  @@unique([tourId, missionId])
+}
+
+// ============================================================================================
+// §3.8 Visites et rapports — trois horodatages distincts (règle 5, §4.11)
+// ============================================================================================
+
+model Visit {
+  id                       String    @id @default(uuid()) @db.Uuid
+  missionId                String    @db.Uuid
+  agentId                  String    @db.Uuid
+  checkInAtDevice          DateTime? @db.Timestamptz(3)
+  checkInReceivedAtServer  DateTime? @db.Timestamptz(3)
+  checkInLatitude          Float?
+  checkInLongitude         Float?
+  checkInAccuracyMeters    Float?
+  checkOutAtDevice         DateTime? @db.Timestamptz(3)
+  checkOutReceivedAtServer DateTime? @db.Timestamptz(3)
+  checkOutLatitude         Float?
+  checkOutLongitude        Float?
+  checkOutAccuracyMeters   Float?
+  offlineFlag              Boolean   @default(false)
+  deviceId                 String?
+  visitOutcome             String?
+  /// Contact effectif (C) distinct de la simple tentative (A) — §4.22, F-018
+  contactAttempted         Boolean   @default(false)
+  contactEffective         Boolean   @default(false)
+  createdAt                DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
+
+  mission  Mission    @relation(fields: [missionId], references: [id])
+  reports  Report[]
+  evidence Evidence[]
+
+  @@index([missionId])
+  @@index([agentId, checkInAtDevice])
+}
+
+/// Rapport. Une fois SUBMITTED, son contenu est figé (trigger) ; corrections par ReportAddendum.
+model Report {
+  id                      String              @id @default(uuid()) @db.Uuid
+  missionId               String              @db.Uuid
+  visitId                 String?             @db.Uuid
+  authorId                String              @db.Uuid
+  formTemplateId          String              @db.Uuid
+  /// Version du formulaire figée à la création : jamais remplacée (§3.8)
+  formVersion             Int
+  status                  ReportStatus        @default(DRAFT)
+  /// Contenu courant du brouillon ; figé à la soumission
+  payloadJson             Json?
+  startedAtDevice         DateTime?           @db.Timestamptz(3)
+  recordedAtDevice        DateTime?           @db.Timestamptz(3)
+  submittedAtServer       DateTime?           @db.Timestamptz(3)
+  syncedAtServer          DateTime?           @db.Timestamptz(3)
+  offlineFlag             Boolean             @default(false)
+  gpsCoherenceStatus      GpsCoherenceStatus?
+  gpsCoherenceExplanation String?
+  distanceMeters          Float?
+  verificationStatus      ReportReviewStatus  @default(NOT_REVIEWED)
+  verificationReason      String?
+  immutableHash           String?
+  createdAt               DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime            @updatedAt @db.Timestamptz(3)
+
+  mission       Mission               @relation(fields: [missionId], references: [id])
+  visit         Visit?                @relation(fields: [visitId], references: [id])
+  formTemplate  FormTemplate          @relation(fields: [formTemplateId], references: [id])
+  versions      ReportVersion[]
+  addenda       ReportAddendum[]
+  evidence      Evidence[]
+  verifications CounterVerification[] @relation("CvOriginalReport")
+
+  @@index([missionId])
+  @@index([authorId, status])
+  @@index([submittedAtServer])
+}
+
+/// Version append-only (trigger) avec empreinte SHA-256.
+model ReportVersion {
+  id            String            @id @default(uuid()) @db.Uuid
+  reportId      String            @db.Uuid
+  versionNumber Int
+  payloadJson   Json
+  hash          String
+  kind          ReportVersionKind
+  createdById   String            @db.Uuid
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id])
+
+  @@unique([reportId, versionNumber])
+}
+
+/// Addendum append-only (trigger).
+model ReportAddendum {
+  id          String   @id @default(uuid()) @db.Uuid
+  reportId    String   @db.Uuid
+  authorId    String   @db.Uuid
+  reason      String
+  changesJson Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id])
+
+  @@index([reportId, createdAt])
+}
+
+// ============================================================================================
+// §3.9 Preuves (fichiers en stockage privé, références seulement — D-009)
+// ============================================================================================
+
+model Evidence {
+  id               String       @id @default(uuid()) @db.Uuid
+  reportId         String?      @db.Uuid
+  visitId          String?      @db.Uuid
+  evidenceType     EvidenceType
+  storageKey       String       @unique
+  originalFileName String
+  mimeType         String
+  sizeBytes        Int
+  sha256           String
+  capturedAtDevice DateTime?    @db.Timestamptz(3)
+  uploadedAtServer DateTime     @default(now()) @db.Timestamptz(3)
+  latitude         Float?
+  longitude        Float?
+  accuracyMeters   Float?
+  uploadedById     String       @db.Uuid
+
+  report           Report?          @relation(fields: [reportId], references: [id])
+  visit            Visit?           @relation(fields: [visitId], references: [id])
+  actionsCompleted FollowUpAction[]
+
+  @@index([reportId])
+  @@index([visitId])
+}
+
+// ============================================================================================
+// §3.10 Contre-vérifications (indépendantes : n'écrasent jamais le constat initial)
+// ============================================================================================
+
+model CounterVerification {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  originalMissionId     String                    @db.Uuid
+  originalReportId      String                    @db.Uuid
+  verificationMissionId String?                   @db.Uuid
+  supervisorId          String                    @db.Uuid
+  status                CounterVerificationStatus @default(DRAFT)
+  findingsJson          Json?
+  performedAt           DateTime?                 @db.Timestamptz(3)
+  submittedAt           DateTime?                 @db.Timestamptz(3)
+  conclusion            String?
+  createdAt             DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                  @updatedAt @db.Timestamptz(3)
+
+  originalMission     Mission                   @relation("CvOriginalMission", fields: [originalMissionId], references: [id])
+  originalReport      Report                    @relation("CvOriginalReport", fields: [originalReportId], references: [id])
+  verificationMission Mission?                  @relation("CvVerificationMission", fields: [verificationMissionId], references: [id])
+  discrepancies       VerificationDiscrepancy[]
+
+  @@index([originalReportId])
+  @@index([supervisorId])
+}
+
+model VerificationDiscrepancy {
+  id                    String          @id @default(uuid()) @db.Uuid
+  counterVerificationId String          @db.Uuid
+  fieldCode             String
+  kind                  DiscrepancyKind
+  originalValueJson     Json?
+  verifiedValueJson     Json?
+  severity              Severity        @default(LOW)
+  comment               String?
+  actionId              String?         @db.Uuid
+
+  counterVerification CounterVerification @relation(fields: [counterVerificationId], references: [id])
+  action              FollowUpAction?     @relation(fields: [actionId], references: [id])
+
+  @@unique([counterVerificationId, fieldCode])
+}
+
+// ============================================================================================
+// §3.11 Actions et engagements
+// ============================================================================================
+
+model FollowUpAction {
+  id                   String          @id @default(uuid()) @db.Uuid
+  reference            String          @unique
+  missionId            String?         @db.Uuid
+  agencyId             String          @db.Uuid
+  clientId             String?         @db.Uuid
+  debtorId             String?         @db.Uuid
+  assignedToId         String          @db.Uuid
+  actionType           String
+  description          String
+  dueAt                DateTime        @db.Timestamptz(3)
+  status               ActionStatus    @default(OPEN)
+  priority             MissionPriority @default(NORMAL)
+  completedAt          DateTime?       @db.Timestamptz(3)
+  verifiedAt           DateTime?       @db.Timestamptz(3)
+  verifiedById         String?         @db.Uuid
+  closureReason        String?
+  completionEvidenceId String?         @db.Uuid
+  createdById          String          @db.Uuid
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
+
+  mission            Mission?                  @relation(fields: [missionId], references: [id])
+  client             ClientReference?          @relation(fields: [clientId], references: [id])
+  completionEvidence Evidence?                 @relation(fields: [completionEvidenceId], references: [id])
+  history            FollowUpActionEvent[]
+  discrepancies      VerificationDiscrepancy[]
+
+  @@index([assignedToId, dueAt])
+  @@index([agencyId, status, dueAt])
+}
+
+/// Historique append-only d'une action (§4.20).
+model FollowUpActionEvent {
+  id          String        @id @default(uuid()) @db.Uuid
+  actionId    String        @db.Uuid
+  fromStatus  ActionStatus?
+  toStatus    ActionStatus
+  comment     String?
+  changedById String        @db.Uuid
+  changedAt   DateTime      @default(now()) @db.Timestamptz(3)
+
+  action FollowUpAction @relation(fields: [actionId], references: [id])
+
+  @@index([actionId, changedAt])
+}
+
+/// Promesse de paiement : jamais une preuve de paiement (§3.11, règle 7, D-002).
+model PaymentPromise {
+  id                    String                      @id @default(uuid()) @db.Uuid
+  reference             String                      @unique
+  debtorClientId        String                      @db.Uuid
+  loanId                String?                     @db.Uuid
+  agencyId              String                      @db.Uuid
+  sourceMissionId       String                      @db.Uuid
+  recordedById          String                      @db.Uuid
+  declaredAmount        Decimal                     @db.Decimal(18, 2)
+  promisedDate          DateTime                    @db.Date
+  /// Résultat de vérification (D-002) — null tant qu'aucun tiers n'a vérifié
+  verificationOutcome   PromiseVerificationOutcome?
+  verifiedPaymentAmount Decimal?                    @db.Decimal(18, 2)
+  verifiedAt            DateTime?                   @db.Timestamptz(3)
+  verifiedById          String?                     @db.Uuid
+  verificationSource    String?
+  verificationComment   String?
+  createdAt             DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                    @updatedAt @db.Timestamptz(3)
+
+  debtorClient  ClientReference @relation(fields: [debtorClientId], references: [id])
+  loan          LoanReference?  @relation(fields: [loanId], references: [id])
+  sourceMission Mission         @relation(fields: [sourceMissionId], references: [id])
+
+  @@index([agencyId, promisedDate])
+  @@index([debtorClientId])
+}
+
+// ============================================================================================
+// §3.12 Audit, intégrations, KPI, notifications
+// ============================================================================================
+
+/// Journal d'audit append-only (trigger), chaîné par empreintes SHA-256.
+model AuditEvent {
+  id                String   @id @default(uuid()) @db.Uuid
+  /// Ordre total de la chaîne (sérialisée par verrou consultatif à l'écriture)
+  sequence          BigInt   @unique @default(autoincrement())
+  actorId           String?  @db.Uuid
+  action            String
+  entityType        String
+  entityId          String?
+  agencyId          String?  @db.Uuid
+  beforeJson        Json?
+  afterJson         Json?
+  reason            String?
+  requestId         String?
+  ipAddress         String?
+  deviceId          String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  eventHash         String   @unique
+  previousEventHash String?
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([agencyId, createdAt])
+}
+
+model ImportBatch {
+  id            String       @id @default(uuid()) @db.Uuid
+  sourceSystem  SourceSystem
+  entityType    String
+  filename      String
+  checksum      String
+  snapshotDate  DateTime     @db.Date
+  startedAt     DateTime     @default(now()) @db.Timestamptz(3)
+  finishedAt    DateTime?    @db.Timestamptz(3)
+  importedCount Int          @default(0)
+  rejectedCount Int          @default(0)
+  status        ImportStatus
+  createdById   String?      @db.Uuid
+
+  rejects         ImportReject[]
+  clients         ClientReference[]
+  loans           LoanReference[]
+  debtorSnapshots DebtorSnapshot[]
+  guarantees      GuaranteeReference[]
+  guarantors      GuarantorReference[]
+
+  /// Import idempotent : un même fichier ne s'importe qu'une fois par source et entité (T11)
+  @@unique([sourceSystem, entityType, checksum])
+  @@index([sourceSystem, snapshotDate])
+}
+
+model ImportReject {
+  id            String @id @default(uuid()) @db.Uuid
+  importBatchId String @db.Uuid
+  rowNumber     Int
+  errorCode     String
+  errorMessage  String
+  payloadJson   Json?
+
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id])
+
+  @@index([importBatchId])
+}
+
+model KpiDefinition {
+  id                    String  @id @default(uuid()) @db.Uuid
+  code                  String  @unique
+  name                  String
+  description           String
+  numeratorDefinition   String
+  denominatorDefinition String
+  sourceDescription     String
+  refreshFrequency      String
+  active                Boolean @default(true)
+}
+
+/// Seuils métier configurables (D-005) — valeurs provisoires tant que non homologuées.
+model ThresholdSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  value       Int
+  provisional Boolean  @default(true)
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model Notification {
+  id                String    @id @default(uuid()) @db.Uuid
+  recipientId       String    @db.Uuid
+  type              String
+  title             String
+  message           String
+  relatedEntityType String?
+  relatedEntityId   String?
+  readAt            DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([recipientId, readAt])
+}
+
+/// Clés d'idempotence des créations sensibles (règle 9, §4.13).
+model IdempotencyRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  key            String
+  method         String
+  route          String
+  requestHash    String
+  responseStatus Int
+  responseBody   Json
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt      DateTime @db.Timestamptz(3)
+
+  @@unique([userId, key])
+  @@index([expiresAt])
+}

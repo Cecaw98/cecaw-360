@@ -1,0 +1,39 @@
+// Exécution du seed de démonstration (réutilisée par la CLI et par les tests d'intégration).
+import { createPrismaClient } from '../../src/index.ts';
+import { requireEnv } from '../../src/env.ts';
+import { type ClientVolumes, seedClients } from './clients.ts';
+import { seedOrganization, seedSecurity, seedThresholds } from './organization.ts';
+import { Rng, addDays, anchorDate } from './random.ts';
+import { seedUsers } from './users.ts';
+
+export const SEED_PROFILES: Record<'full' | 'small', ClientVolumes & { historyDays: number }> = {
+  full: { clients: 600, prospects: 250, historyDays: 183 },
+  small: { clients: 60, prospects: 25, historyDays: 60 },
+};
+
+export async function runSeed(options: { url: string; profile: 'full' | 'small'; quiet?: boolean }) {
+  const prisma = createPrismaClient(options.url);
+  const log = (msg: string) => {
+    if (!options.quiet) console.log(msg);
+  };
+  try {
+    const profile = SEED_PROFILES[options.profile];
+    const rng = new Rng(Number(process.env.SEED_RANDOM ?? 360));
+    const anchor = anchorDate();
+    const historyStart = addDays(anchor, -profile.historyDays);
+    log(`Ancre ${anchor.toISOString().slice(0, 10)} — historique depuis ${historyStart.toISOString().slice(0, 10)} (profil ${options.profile}).`);
+
+    await seedOrganization(prisma);
+    await seedSecurity(prisma);
+    await seedThresholds(prisma);
+    log('✔ Organisation, rôles, permissions et seuils provisoires.');
+
+    const plan = await seedUsers(prisma, rng, requireEnv('DEMO_PASSWORD'), historyStart);
+    log(`✔ ${plan.length} utilisateurs de démonstration.`);
+
+    const c = await seedClients(prisma, rng, plan, profile, anchor, historyStart);
+    log(`✔ ${c.clients} clients, ${c.prospects} prospects, ${c.locations} lieux.`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}

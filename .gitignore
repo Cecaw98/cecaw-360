@@ -28,3 +28,6 @@ Thumbs.db
 
 # Paramètres Claude locaux
 .claude/settings.local.json
+
+# Client Prisma généré (prisma generate, lancé à l installation)
+**/src/generated/

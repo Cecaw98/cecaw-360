@@ -1,0 +1,41 @@
+{
+  "name": "@cecaw/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Schéma Prisma/PostgreSQL, migrations, scripts d'administration et seed de démonstration de CECAW 360.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "postinstall": "prisma generate",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:setup": "tsx scripts/setup-databases.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset:demo": "tsx scripts/reset-demo.ts",
+    "demo:check": "tsx scripts/demo-check.ts"
+  },
+  "dependencies": {
+    "@cecaw/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "@cecaw/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.15.0",
+    "eslint": "^10.15.0",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
