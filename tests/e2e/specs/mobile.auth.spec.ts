@@ -12,7 +12,7 @@ test.describe('PWA mobile — connexion (360 × 740)', () => {
     expect(manifest.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
   });
 
-  test("un agent se connecte et arrive sur ses missions du jour", async ({ page }) => {
+  test('un agent se connecte et arrive sur ses missions du jour', async ({ page }) => {
     await page.goto('/today');
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel('Matricule ou adresse e-mail').fill('AGT-001');

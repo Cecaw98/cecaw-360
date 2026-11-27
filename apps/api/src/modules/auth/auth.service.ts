@@ -154,7 +154,8 @@ export class AuthService {
       }
       throw unauthenticated('Session révoquée. Veuillez vous reconnecter.');
     }
-    if (session.expiresAt <= now) throw unauthenticated('Session expirée. Veuillez vous reconnecter.');
+    if (session.expiresAt <= now)
+      throw unauthenticated('Session expirée. Veuillez vous reconnecter.');
 
     const user = await this.repo.findUserWithAccess(session.userId);
     if (!user || !user.active || user.archivedAt) {
@@ -175,7 +176,12 @@ export class AuthService {
       },
       now,
     );
-    return { sessionId: next.id, familyId: next.familyId, refreshToken: nextToken, userId: next.userId };
+    return {
+      sessionId: next.id,
+      familyId: next.familyId,
+      refreshToken: nextToken,
+      userId: next.userId,
+    };
   }
 
   async logout(user: AuthUser, meta: RequestMeta): Promise<void> {
@@ -206,7 +212,8 @@ export class AuthService {
     const user = await this.repo.findUserWithAccess(userId);
     if (!user || !user.active || user.archivedAt) return null;
     const permissions = new Set<string>();
-    for (const ur of user.roles) for (const rp of ur.role.permissions) permissions.add(rp.permission.code);
+    for (const ur of user.roles)
+      for (const rp of ur.role.permissions) permissions.add(rp.permission.code);
     return {
       id: user.id,
       employeeCode: user.employeeCode,

@@ -6,20 +6,20 @@ Une décision n'est jamais réécrite : une décision modifiée est remplacée p
 
 Les valeurs marquées **provisoires** sont des valeurs de démonstration, non homologuées par CECAW.
 
-| ID | Sujet | Statut | Date |
-|---|---|---|---|
-| D-001 | Base PostgreSQL native (pas de Docker) | Validée | 2026-11-27 |
-| D-002 | Cycle de vie des promesses de paiement | Validée | 2026-11-27 |
-| D-003 | Transitions des missions | Validée | 2026-11-27 |
-| D-004 | Statuts du rapport (trois dimensions séparées) | Validée | 2026-11-27 |
-| D-005 | Seuils et règles de K01, K02 et K10 | Validée (valeurs provisoires) | 2026-11-27 |
-| D-006 | Portefeuille unique de 120 débiteurs | Validée | 2026-11-27 |
-| D-007 | Date d'ancrage de la démonstration | Validée | 2026-11-27 |
-| D-008 | Authentification par cookies httpOnly | Validée | 2026-11-27 |
-| D-009 | Stockage des preuves | Validée | 2026-11-27 |
-| D-010 | Détection des missions redondantes | Validée | 2026-11-27 |
-| D-011 | Échéance du 17 décembre maintenue | Validée | 2026-11-27 |
-| D-012 | Données fictives sur 6 mois, seed incrémental | Validée | 2026-11-27 |
+| ID    | Sujet                                          | Statut                        | Date       |
+| ----- | ---------------------------------------------- | ----------------------------- | ---------- |
+| D-001 | Base PostgreSQL native (pas de Docker)         | Validée                       | 2026-11-27 |
+| D-002 | Cycle de vie des promesses de paiement         | Validée                       | 2026-11-27 |
+| D-003 | Transitions des missions                       | Validée                       | 2026-11-27 |
+| D-004 | Statuts du rapport (trois dimensions séparées) | Validée                       | 2026-11-27 |
+| D-005 | Seuils et règles de K01, K02 et K10            | Validée (valeurs provisoires) | 2026-11-27 |
+| D-006 | Portefeuille unique de 120 débiteurs           | Validée                       | 2026-11-27 |
+| D-007 | Date d'ancrage de la démonstration             | Validée                       | 2026-11-27 |
+| D-008 | Authentification par cookies httpOnly          | Validée                       | 2026-11-27 |
+| D-009 | Stockage des preuves                           | Validée                       | 2026-11-27 |
+| D-010 | Détection des missions redondantes             | Validée                       | 2026-11-27 |
+| D-011 | Échéance du 17 décembre maintenue              | Validée                       | 2026-11-27 |
+| D-012 | Données fictives sur 6 mois, seed incrémental  | Validée                       | 2026-11-27 |
 
 ---
 
@@ -39,13 +39,13 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 
 Complète les sections 3.11 et 4.23.
 
-| Statut | Établi par | Condition |
-|---|---|---|
-| `RECORDED` | Calcul (lecture) | Promesse saisie, date promise à plus de `PROMISE_DUE_SOON_DAYS` jours |
-| `DUE` | Calcul (lecture) | Date promise dans les `PROMISE_DUE_SOON_DAYS` jours (défaut **3**, provisoire) |
-| `PENDING_VERIFICATION` | Calcul (lecture) | Date promise dépassée, aucun résultat de vérification. Affiché **« À VÉRIFIER »** |
-| `HONORED` / `PARTIALLY_HONORED` / `NOT_HONORED` | Vérification enregistrée | Voir ci-dessous |
-| `DISPUTED` | Vérification enregistrée | Contestation déclarée |
+| Statut                                          | Établi par               | Condition                                                                         |
+| ----------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `RECORDED`                                      | Calcul (lecture)         | Promesse saisie, date promise à plus de `PROMISE_DUE_SOON_DAYS` jours             |
+| `DUE`                                           | Calcul (lecture)         | Date promise dans les `PROMISE_DUE_SOON_DAYS` jours (défaut **3**, provisoire)    |
+| `PENDING_VERIFICATION`                          | Calcul (lecture)         | Date promise dépassée, aucun résultat de vérification. Affiché **« À VÉRIFIER »** |
+| `HONORED` / `PARTIALLY_HONORED` / `NOT_HONORED` | Vérification enregistrée | Voir ci-dessous                                                                   |
+| `DISPUTED`                                      | Vérification enregistrée | Contestation déclarée                                                             |
 
 - Les trois premiers statuts sont **déduits des dates à la lecture**, sans tâche planifiée. Seuls les résultats de vérification sont stockés.
 - Une **vérification manuelle** est autorisée pour le MVP, à quatre conditions :
@@ -91,12 +91,12 @@ Complète les sections 3.8 et 4.12. Trois dimensions **indépendantes** :
 
 Toutes les valeurs ci-dessous sont **provisoires, non homologuées**, configurables et affichées comme telles.
 
-| Paramètre | Valeur provisoire | Usage |
-|---|---|---|
-| `MAX_REPORT_DELAY_MINUTES` | **60** | K10 et statut `LATE_REPORT` : délai fin de visite (`checkOutAtDevice`) → saisie (`recordedAtDevice`) |
-| `REPORT_SUBMISSION_DEADLINE_MINUTES` | **1440** (24 h) | K02 : délai fin de visite → réception serveur (`submittedAtServer`) |
-| `PROMISE_DUE_SOON_DAYS` | **3** | D-002 |
-| `DUPLICATE_WINDOW_DAYS` | **3** | D-010 |
+| Paramètre                            | Valeur provisoire | Usage                                                                                                |
+| ------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `MAX_REPORT_DELAY_MINUTES`           | **60**            | K10 et statut `LATE_REPORT` : délai fin de visite (`checkOutAtDevice`) → saisie (`recordedAtDevice`) |
+| `REPORT_SUBMISSION_DEADLINE_MINUTES` | **1440** (24 h)   | K02 : délai fin de visite → réception serveur (`submittedAtServer`)                                  |
+| `PROMISE_DUE_SOON_DAYS`              | **3**             | D-002                                                                                                |
+| `DUPLICATE_WINDOW_DAYS`              | **3**             | D-010                                                                                                |
 
 - **K01 :**
   - dénominateur = missions dont la date prévue tombe dans la période, hors `DRAFT` et hors `CANCELLED` ;
@@ -152,14 +152,14 @@ Toutes les valeurs ci-dessous sont **provisoires, non homologuées**, configurab
   - Tout retard qui menace un scénario est signalé dès qu'il apparaît, dans le compte rendu d'étape.
 - **Calendrier cible :**
 
-| Étape | Fin visée |
-|---|---|
-| 1 — Socle, base, authentification | 30/11 |
-| 2 — Planification | 03/12 |
-| 3 — Exécution mobile et rapports | 08/12 |
-| 4 — Vérification, actions, KPI | 12/12 |
-| 5 — Seed, tests, recette, livraison | 15/12 |
-| Répétitions et correctifs | 16/12 |
+| Étape                               | Fin visée |
+| ----------------------------------- | --------- |
+| 1 — Socle, base, authentification   | 30/11     |
+| 2 — Planification                   | 03/12     |
+| 3 — Exécution mobile et rapports    | 08/12     |
+| 4 — Vérification, actions, KPI      | 12/12     |
+| 5 — Seed, tests, recette, livraison | 15/12     |
+| Répétitions et correctifs           | 16/12     |
 
 ## D-012 — Données fictives sur 6 mois, seed incrémental
 

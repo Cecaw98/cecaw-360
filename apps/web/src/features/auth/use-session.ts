@@ -14,7 +14,11 @@ export function useSession() {
     () => onSessionExpired(() => queryClient.setQueryData(SESSION_KEY, null)),
     [queryClient],
   );
-  return useQuery<AuthSession | null>({ queryKey: SESSION_KEY, queryFn: () => api.me(), staleTime: 60_000 });
+  return useQuery<AuthSession | null>({
+    queryKey: SESSION_KEY,
+    queryFn: () => api.me(),
+    staleTime: 60_000,
+  });
 }
 
 /** Mode applicatif annoncé par l'API, connu même avant la connexion. */

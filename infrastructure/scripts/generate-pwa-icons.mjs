@@ -38,7 +38,11 @@ function png(size, { maskable }) {
   for (let y = 0; y < size; y++) {
     raw[y * (size * 3 + 1)] = 0; // filtre « None »
     for (let x = 0; x < size; x++) {
-      const inBand = y >= bandTop && y < bandBottom && x >= margin + size * 0.18 && x < size - margin - size * 0.18;
+      const inBand =
+        y >= bandTop &&
+        y < bandBottom &&
+        x >= margin + size * 0.18 &&
+        x < size - margin - size * 0.18;
       const [r, g, b] = inBand ? YELLOW : BLUE;
       const o = y * (size * 3 + 1) + 1 + x * 3;
       raw[o] = r;

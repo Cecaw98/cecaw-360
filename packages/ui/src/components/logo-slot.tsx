@@ -40,6 +40,12 @@ export function LogoSlot({
     );
   }
   return (
-    <img ref={ref} src={src} alt="CECAW FINANCE S.A." className={className} onError={() => setMissing(true)} />
+    <img
+      ref={ref}
+      src={src}
+      alt="CECAW FINANCE S.A."
+      className={className}
+      onError={() => setMissing(true)}
+    />
   );
 }

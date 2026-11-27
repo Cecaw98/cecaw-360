@@ -18,7 +18,11 @@ const check = (label: string, ok: boolean, detail: string) => checks.push({ labe
 try {
   const pending = await prisma.$queryRaw<{ n: bigint }[]>`
     SELECT count(*) AS n FROM "_prisma_migrations" WHERE finished_at IS NULL`;
-  check('Migrations terminées', Number(pending[0]?.n ?? 0) === 0, `${pending[0]?.n ?? 0} migration(s) inachevée(s)`);
+  check(
+    'Migrations terminées',
+    Number(pending[0]?.n ?? 0) === 0,
+    `${pending[0]?.n ?? 0} migration(s) inachevée(s)`,
+  );
 
   const [regions, agencies, users, clients, prospects, locations] = await Promise.all([
     prisma.region.count(),
@@ -38,18 +42,28 @@ try {
     const n = await prisma.user.count({ where: { roles: { some: { role: { code: role } } } } });
     check(`Compte(s) ${role}`, n > 0, `${n}`);
   }
-  const agents = await prisma.user.count({ where: { roles: { some: { role: { code: 'AGENT_TERRAIN' } } } } });
+  const agents = await prisma.user.count({
+    where: { roles: { some: { role: { code: 'AGENT_TERRAIN' } } } },
+  });
   check('15 agents terrain (§6.2)', agents === 15, `${agents}`);
 
   const withoutScope = await prisma.user.count({ where: { agencyScopes: { none: {} } } });
-  check('Périmètre explicite pour chaque utilisateur', withoutScope === 0, `${withoutScope} sans périmètre (sur ${users})`);
+  check(
+    'Périmètre explicite pour chaque utilisateur',
+    withoutScope === 0,
+    `${withoutScope} sans périmètre (sur ${users})`,
+  );
 
   const orphanLocations = await prisma.$queryRaw<{ n: bigint }[]>`
     SELECT count(*) AS n FROM "Location" l
     LEFT JOIN "ClientReference" c ON l."ownerType" = 'CLIENT' AND c.id = l."ownerId"
     LEFT JOIN "Prospect" p ON l."ownerType" = 'PROSPECT' AND p.id = l."ownerId"
     WHERE COALESCE(c."agencyId", p."agencyId") IS DISTINCT FROM l."agencyId"`;
-  check('Lieux rattachés à l’agence de leur propriétaire', Number(orphanLocations[0]?.n) === 0, `${orphanLocations[0]?.n} incohérence(s)`);
+  check(
+    'Lieux rattachés à l’agence de leur propriétaire',
+    Number(orphanLocations[0]?.n) === 0,
+    `${orphanLocations[0]?.n} incohérence(s)`,
+  );
 } finally {
   await prisma.$disconnect();
 }
@@ -57,5 +71,7 @@ try {
 console.log(`demo:check — base « ${name} »`);
 for (const c of checks) console.log(`${c.ok ? '✅' : '❌'} ${c.label} (${c.detail})`);
 const failed = checks.filter((c) => !c.ok).length;
-console.log(failed === 0 ? 'Tous les contrôles sont satisfaits.' : `${failed} contrôle(s) en échec.`);
+console.log(
+  failed === 0 ? 'Tous les contrôles sont satisfaits.' : `${failed} contrôle(s) en échec.`,
+);
 process.exit(failed === 0 ? 0 : 1);

@@ -25,7 +25,10 @@ export default function LoginPage() {
   const queryClient = useQueryClient();
   const appMode = useAppMode();
   const [serverError, setServerError] = useState<string | null>(null);
-  const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { identifier: '', password: '' } });
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { identifier: '', password: '' },
+  });
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async ({ identifier, password }) => {
@@ -35,7 +38,9 @@ export default function LoginPage() {
       queryClient.setQueryData(SESSION_KEY, session);
       router.replace('/dashboard');
     } catch (error) {
-      setServerError(error instanceof ApiClientError ? error.message : 'Connexion impossible pour le moment.');
+      setServerError(
+        error instanceof ApiClientError ? error.message : 'Connexion impossible pour le moment.',
+      );
     }
   });
 
@@ -95,7 +100,8 @@ export default function LoginPage() {
             </CardContent>
           </Card>
           <p className="text-cecaw-gray-500 mt-4 text-center text-xs">
-            Application interne de CECAW FINANCE S.A. — accès nominatif réservé au personnel habilité.
+            Application interne de CECAW FINANCE S.A. — accès nominatif réservé au personnel
+            habilité.
           </p>
         </div>
       </main>

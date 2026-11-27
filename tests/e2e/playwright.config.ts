@@ -24,12 +24,20 @@ export default defineConfig({
     timezoneId: 'Africa/Douala',
   },
   projects: [
-    { name: 'web', testMatch: /web\..*\.spec\.ts/, use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3000' } },
+    {
+      name: 'web',
+      testMatch: /web\..*\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3000' },
+    },
     {
       name: 'mobile',
       testMatch: /mobile\..*\.spec\.ts/,
       // Smartphone Android modeste (petite résolution).
-      use: { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 }, baseURL: 'http://localhost:3001' },
+      use: {
+        ...devices['Galaxy S9+'],
+        viewport: { width: 360, height: 740 },
+        baseURL: 'http://localhost:3001',
+      },
     },
   ],
   webServer: [

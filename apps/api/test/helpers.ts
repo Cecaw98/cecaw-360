@@ -30,7 +30,12 @@ export async function setupTestApp(options: { rateLimit?: boolean } = {}): Promi
   // TRUNCATE ne déclenche pas les triggers de ligne append-only.
   await prisma.$executeRaw`TRUNCATE TABLE "AuditEvent"`;
   const config = loadConfig({ ...process.env, DATABASE_URL: TEST_URL, LOG_LEVEL: 'silent' });
-  const app = await buildApp({ config, prisma, rateLimit: options.rateLimit ?? false, logger: false });
+  const app = await buildApp({
+    config,
+    prisma,
+    rateLimit: options.rateLimit ?? false,
+    logger: false,
+  });
   await app.ready();
   return { app, prisma };
 }
@@ -65,7 +70,8 @@ export async function login(app: FastifyInstance, employeeCode: string, password
     url: '/api/v1/auth/login',
     payload: { identifier: employeeCode, password },
   });
-  if (res.statusCode !== 200) throw new Error(`Connexion ${employeeCode} : ${res.statusCode} ${res.body}`);
+  if (res.statusCode !== 200)
+    throw new Error(`Connexion ${employeeCode} : ${res.statusCode} ${res.body}`);
   const cookies = Object.fromEntries([...cookiesOf(res)].map(([k, v]) => [k, v.value]));
   const body = res.json();
   return { employeeCode, cookies, csrf: body.csrfToken, body } as Session;

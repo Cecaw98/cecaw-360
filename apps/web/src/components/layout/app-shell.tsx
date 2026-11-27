@@ -50,15 +50,26 @@ export function AppShell({ session, children }: { session: AuthSession; children
                 available ? 'hover:bg-white/10' : 'cursor-not-allowed text-white/45',
               );
               return available ? (
-                <Link key={item.href} href={item.href} className={classes} aria-current={active ? 'page' : undefined}>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={classes}
+                  aria-current={active ? 'page' : undefined}
+                >
                   <Icon className="size-4" aria-hidden />
                   {item.label}
                 </Link>
               ) : (
-                <span key={item.href} className={classes} title={`Disponible à l'étape ${item.availableAtStep}`}>
+                <span
+                  key={item.href}
+                  className={classes}
+                  title={`Disponible à l'étape ${item.availableAtStep}`}
+                >
                   <Icon className="size-4" aria-hidden />
                   {item.label}
-                  <span className="ml-auto text-[10px] uppercase">Étape {item.availableAtStep}</span>
+                  <span className="ml-auto text-[10px] uppercase">
+                    Étape {item.availableAtStep}
+                  </span>
                 </span>
               );
             })}

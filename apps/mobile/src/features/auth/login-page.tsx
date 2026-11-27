@@ -20,7 +20,10 @@ export function LoginPage() {
   const appMode = useAppMode();
   const online = useOnline();
   const [serverError, setServerError] = useState<string | null>(null);
-  const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { identifier: '', password: '' } });
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { identifier: '', password: '' },
+  });
   const { errors, isSubmitting } = form.formState;
 
   if (session.data) return <Navigate to="/today" replace />;
@@ -32,7 +35,9 @@ export function LoginPage() {
       queryClient.setQueryData(SESSION_KEY, s);
       navigate('/today', { replace: true });
     } catch (error) {
-      setServerError(error instanceof ApiClientError ? error.message : 'Connexion impossible pour le moment.');
+      setServerError(
+        error instanceof ApiClientError ? error.message : 'Connexion impossible pour le moment.',
+      );
     }
   });
 
@@ -49,7 +54,10 @@ export function LoginPage() {
           <p className="text-cecaw-gray-700 text-sm">Espace agent terrain</p>
         </div>
         {!online && (
-          <p role="status" className="border-status-warning/40 bg-cecaw-yellow-50 text-status-warning mb-4 rounded-md border px-3 py-2 text-sm">
+          <p
+            role="status"
+            className="border-status-warning/40 bg-cecaw-yellow-50 text-status-warning mb-4 rounded-md border px-3 py-2 text-sm"
+          >
             Vous êtes hors connexion. La première connexion nécessite le réseau.
           </p>
         )}
@@ -63,7 +71,9 @@ export function LoginPage() {
               aria-invalid={!!errors.identifier}
               {...form.register('identifier')}
             />
-            {errors.identifier && <span className="text-status-danger text-xs">{errors.identifier.message}</span>}
+            {errors.identifier && (
+              <span className="text-status-danger text-xs">{errors.identifier.message}</span>
+            )}
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Mot de passe
@@ -74,10 +84,15 @@ export function LoginPage() {
               aria-invalid={!!errors.password}
               {...form.register('password')}
             />
-            {errors.password && <span className="text-status-danger text-xs">{errors.password.message}</span>}
+            {errors.password && (
+              <span className="text-status-danger text-xs">{errors.password.message}</span>
+            )}
           </label>
           {serverError && (
-            <p role="alert" className="border-status-danger/40 text-status-danger rounded-md border bg-red-50 px-3 py-2 text-sm">
+            <p
+              role="alert"
+              className="border-status-danger/40 text-status-danger rounded-md border bg-red-50 px-3 py-2 text-sm"
+            >
               {serverError}
             </p>
           )}

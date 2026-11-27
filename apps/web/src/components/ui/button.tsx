@@ -9,7 +9,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-cecaw-blue-900 text-white hover:bg-cecaw-blue-700',
-        secondary: 'border border-cecaw-gray-300 bg-white text-cecaw-blue-900 hover:bg-cecaw-gray-100',
+        secondary:
+          'border border-cecaw-gray-300 bg-white text-cecaw-blue-900 hover:bg-cecaw-gray-100',
         ghost: 'text-cecaw-blue-900 hover:bg-cecaw-blue-50',
       },
       size: { md: 'h-10 px-4', lg: 'h-11 px-5 text-base', sm: 'h-8 px-3' },
@@ -19,8 +20,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

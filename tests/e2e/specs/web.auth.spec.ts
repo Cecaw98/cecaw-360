@@ -22,7 +22,10 @@ test.describe('Web — connexion', () => {
     ).toBeVisible();
   });
 
-  test("un chef d'agence se connecte, voit son seul périmètre puis se déconnecte", async ({ page, context }) => {
+  test("un chef d'agence se connecte, voit son seul périmètre puis se déconnecte", async ({
+    page,
+    context,
+  }) => {
     await page.goto('/login');
     await page.getByLabel('Matricule ou adresse e-mail').fill('CHF-01');
     await page.getByLabel('Mot de passe').fill(password);

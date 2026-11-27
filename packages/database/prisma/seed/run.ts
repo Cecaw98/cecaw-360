@@ -11,7 +11,11 @@ export const SEED_PROFILES: Record<'full' | 'small', ClientVolumes & { historyDa
   small: { clients: 60, prospects: 25, historyDays: 60 },
 };
 
-export async function runSeed(options: { url: string; profile: 'full' | 'small'; quiet?: boolean }) {
+export async function runSeed(options: {
+  url: string;
+  profile: 'full' | 'small';
+  quiet?: boolean;
+}) {
   const prisma = createPrismaClient(options.url);
   const log = (msg: string) => {
     if (!options.quiet) console.log(msg);
@@ -21,7 +25,9 @@ export async function runSeed(options: { url: string; profile: 'full' | 'small';
     const rng = new Rng(Number(process.env.SEED_RANDOM ?? 360));
     const anchor = anchorDate();
     const historyStart = addDays(anchor, -profile.historyDays);
-    log(`Ancre ${anchor.toISOString().slice(0, 10)} — historique depuis ${historyStart.toISOString().slice(0, 10)} (profil ${options.profile}).`);
+    log(
+      `Ancre ${anchor.toISOString().slice(0, 10)} — historique depuis ${historyStart.toISOString().slice(0, 10)} (profil ${options.profile}).`,
+    );
 
     await seedOrganization(prisma);
     await seedSecurity(prisma);

@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditService } from '../src/modules/audit/audit.service.js';
-import { cookiesOf, get, login, post, setupTestApp, teardown, type TestContext } from './helpers.js';
+import {
+  cookiesOf,
+  get,
+  login,
+  post,
+  setupTestApp,
+  teardown,
+  type TestContext,
+} from './helpers.js';
 
 let ctx: TestContext;
 
@@ -22,7 +30,12 @@ describe('Santé et documentation', () => {
     expect(res.statusCode).toBe(200);
     const paths = Object.keys(res.json().paths);
     expect(paths).toEqual(
-      expect.arrayContaining(['/api/v1/auth/login', '/api/v1/auth/me', '/api/v1/agencies', '/api/v1/users']),
+      expect.arrayContaining([
+        '/api/v1/auth/login',
+        '/api/v1/auth/me',
+        '/api/v1/agencies',
+        '/api/v1/users',
+      ]),
     );
   });
 });
@@ -54,7 +67,10 @@ describe('Connexion', () => {
       payload: { identifier: 'AGT-002', password: 'mauvais-mot-de-passe' },
     });
     expect(res.statusCode).toBe(401);
-    expect(res.json()).toMatchObject({ code: 'UNAUTHENTICATED', message: 'Identifiant ou mot de passe incorrect.' });
+    expect(res.json()).toMatchObject({
+      code: 'UNAUTHENTICATED',
+      message: 'Identifiant ou mot de passe incorrect.',
+    });
     expect(res.json().requestId).toBeTruthy();
   });
 
@@ -69,12 +85,17 @@ describe('Connexion', () => {
   it('valide les entrées (400, message français)', async () => {
     const res = await post(ctx.app, null, '/api/v1/auth/login', { payload: { identifier: '' } });
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ code: 'VALIDATION_ERROR', message: 'Les données envoyées sont invalides.' });
+    expect(res.json()).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Les données envoyées sont invalides.',
+    });
   });
 
   it('verrouille temporairement le compte après 5 échecs, même avec le bon mot de passe ensuite', async () => {
     for (let i = 0; i < 5; i++) {
-      await post(ctx.app, null, '/api/v1/auth/login', { payload: { identifier: 'AGT-003', password: 'faux' } });
+      await post(ctx.app, null, '/api/v1/auth/login', {
+        payload: { identifier: 'AGT-003', password: 'faux' },
+      });
     }
     const res = await post(ctx.app, null, '/api/v1/auth/login', {
       payload: { identifier: 'AGT-003', password: process.env.DEMO_PASSWORD },
@@ -109,7 +130,10 @@ describe('Connexion', () => {
         eventHash: 'f'.repeat(64),
       },
     });
-    expect(await audit.verifyChain()).toMatchObject({ sequence: forged.sequence, reason: 'Empreinte invalide' });
+    expect(await audit.verifyChain()).toMatchObject({
+      sequence: forged.sequence,
+      reason: 'Empreinte invalide',
+    });
     await ctx.prisma.$executeRaw`TRUNCATE TABLE "AuditEvent"`;
   });
 });
@@ -179,6 +203,8 @@ describe('Session', () => {
       cookies: { cecaw_rt: rotated.cecaw_rt! },
     });
     expect(afterReuse.statusCode).toBe(401);
-    expect((await get(ctx.app, { ...s, cookies: rotated }, '/api/v1/auth/me')).statusCode).toBe(401);
+    expect((await get(ctx.app, { ...s, cookies: rotated }, '/api/v1/auth/me')).statusCode).toBe(
+      401,
+    );
   });
 });

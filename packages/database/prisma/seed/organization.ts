@@ -90,7 +90,12 @@ export async function seedThresholds(prisma: PrismaClient) {
   for (const code of THRESHOLD_CODES) {
     await prisma.thresholdSetting.upsert({
       where: { code },
-      create: { id: seedId('threshold', code), code, value: THRESHOLDS[code].defaultValue, provisional: true },
+      create: {
+        id: seedId('threshold', code),
+        code,
+        value: THRESHOLDS[code].defaultValue,
+        provisional: true,
+      },
       update: {},
     });
   }

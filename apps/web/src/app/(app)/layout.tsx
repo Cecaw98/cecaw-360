@@ -19,7 +19,9 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
     return (
       <div className="p-6">
         <Alert tone="danger">
-          {session.error instanceof Error ? session.error.message : 'Impossible de joindre le serveur.'}
+          {session.error instanceof Error
+            ? session.error.message
+            : 'Impossible de joindre le serveur.'}
         </Alert>
       </div>
     );

@@ -54,10 +54,15 @@ export const organizationsRoutes: FastifyPluginAsyncZod<{ service: Organizations
         tags: ['Organisation'],
         summary: 'Zones des agences du périmètre',
         querystring: zonesQuerySchema,
-        response: { 200: z.object({ items: z.array(zoneSchema) }), ...errorResponses(400, 401, 403) },
+        response: {
+          200: z.object({ items: z.array(zoneSchema) }),
+          ...errorResponses(400, 401, 403),
+        },
       },
     },
-    async (request) => ({ items: await service.listZones(accessOf(request), request.query.agencyId) }),
+    async (request) => ({
+      items: await service.listZones(accessOf(request), request.query.agencyId),
+    }),
   );
 
   app.get(

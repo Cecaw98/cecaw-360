@@ -5,17 +5,17 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 
 ## 1. Authentification et sessions (étape 1, D-008)
 
-| Mesure | Mise en œuvre |
-|---|---|
-| Comptes nominatifs | matricule unique ; connexion par matricule ou e-mail |
-| Mots de passe | Argon2id (m = 19 MiB, t = 2, p = 1, paramètres OWASP), `@node-rs/argon2` |
-| Tentatives répétées | verrouillage 15 min après 5 échecs (paramétrable) ; 10 tentatives/min/IP (limiteur) ; temps de réponse égalisé pour un identifiant inconnu |
-| Jeton d'accès | JWT HS256 de **15 min**, en cookie `httpOnly`, `SameSite=Strict`, `Secure` en HTTPS |
-| Jeton de renouvellement | valeur opaque de 48 octets ; **seul son hash SHA-256 est stocké** ; cookie restreint à `/api/v1/auth` ; usage unique (rotation) ; durée maximale d'une famille de sessions : 12 h |
-| Révocation | chaque requête recharge la session en base : une déconnexion ou une révocation invalide immédiatement le jeton d'accès |
-| Vol de jeton | la réutilisation d'un jeton déjà tourné révoque toute la famille de sessions et est journalisée (`AUTH_REFRESH_REUSE_DETECTED`) |
-| CSRF | jeton HMAC dérivé de la famille de sessions, envoyé dans l'en-tête `x-csrf-token` pour toute méthode non sûre ; conservé en mémoire côté client, jamais en cookie ni en localStorage |
-| Stockage navigateur | aucun jeton dans localStorage / IndexedDB (vérifié par test E2E) ; le mobile ne stocke qu'un identifiant de terminal pseudonyme |
+| Mesure                  | Mise en œuvre                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Comptes nominatifs      | matricule unique ; connexion par matricule ou e-mail                                                                                                                                 |
+| Mots de passe           | Argon2id (m = 19 MiB, t = 2, p = 1, paramètres OWASP), `@node-rs/argon2`                                                                                                             |
+| Tentatives répétées     | verrouillage 15 min après 5 échecs (paramétrable) ; 10 tentatives/min/IP (limiteur) ; temps de réponse égalisé pour un identifiant inconnu                                           |
+| Jeton d'accès           | JWT HS256 de **15 min**, en cookie `httpOnly`, `SameSite=Strict`, `Secure` en HTTPS                                                                                                  |
+| Jeton de renouvellement | valeur opaque de 48 octets ; **seul son hash SHA-256 est stocké** ; cookie restreint à `/api/v1/auth` ; usage unique (rotation) ; durée maximale d'une famille de sessions : 12 h    |
+| Révocation              | chaque requête recharge la session en base : une déconnexion ou une révocation invalide immédiatement le jeton d'accès                                                               |
+| Vol de jeton            | la réutilisation d'un jeton déjà tourné révoque toute la famille de sessions et est journalisée (`AUTH_REFRESH_REUSE_DETECTED`)                                                      |
+| CSRF                    | jeton HMAC dérivé de la famille de sessions, envoyé dans l'en-tête `x-csrf-token` pour toute méthode non sûre ; conservé en mémoire côté client, jamais en cookie ni en localStorage |
+| Stockage navigateur     | aucun jeton dans localStorage / IndexedDB (vérifié par test E2E) ; le mobile ne stocke qu'un identifiant de terminal pseudonyme                                                      |
 
 **Avant données réelles** : authentification renforcée (second facteur) des comptes privilégiés
 (§5.3) ; HTTPS de bout en bout ; rotation des secrets `JWT_ACCESS_SECRET` / `COOKIE_SECRET` par environnement.
@@ -41,6 +41,7 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
   sérialisées par verrou consultatif ; `AuditService.verifyChain()` détecte un maillon falsifié (testé).
 
 **Limites connues (à traiter avant données réelles)** :
+
 1. `TRUNCATE` ne déclenche pas les triggers de ligne.
 2. Le rôle `cecaw_app` est **propriétaire** des tables : il pourrait désactiver un trigger. Il faut
    séparer un rôle propriétaire (migrations) d'un rôle d'exécution de l'API sans droit DDL, et révoquer

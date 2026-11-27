@@ -17,7 +17,8 @@ function json(status: number, body: unknown) {
 
 describe('Client API', () => {
   it('envoie les cookies et le jeton CSRF reçu à la connexion', async () => {
-    const fetchImpl = vi.fn<typeof fetch>()
+    const fetchImpl = vi
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(json(200, session))
       .mockResolvedValueOnce(json(204, undefined));
     const api = createApiClient({ baseUrl: 'http://api', fetchImpl });
@@ -29,7 +30,8 @@ describe('Client API', () => {
   });
 
   it('renouvelle la session une fois sur 401 puis rejoue la requête', async () => {
-    const fetchImpl = vi.fn<typeof fetch>()
+    const fetchImpl = vi
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(json(401, { code: 'UNAUTHENTICATED', message: 'x' }))
       .mockResolvedValueOnce(json(200, { ...session, csrfToken: 'csrf-2' }))
       .mockResolvedValueOnce(json(200, { items: [] }));
@@ -40,7 +42,8 @@ describe('Client API', () => {
 
   it('signale la fin de session si le renouvellement échoue', async () => {
     const onSessionExpired = vi.fn();
-    const fetchImpl = vi.fn<typeof fetch>()
+    const fetchImpl = vi
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(json(401, { code: 'UNAUTHENTICATED', message: 'Session expirée.' }))
       .mockResolvedValueOnce(json(401, { code: 'UNAUTHENTICATED', message: 'Session expirée.' }));
     const api = createApiClient({ baseUrl: 'http://api', fetchImpl, onSessionExpired });

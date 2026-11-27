@@ -2,13 +2,13 @@
 
 ## 1. Prérequis
 
-| Outil | Version vérifiée | Remarque |
-|---|---|---|
-| Node.js | 24.11 | `node -v` |
-| pnpm | 12.23 | version figée dans `package.json` (`packageManager`) |
-| PostgreSQL | 19.0 (service Windows natif) | voir D-001 ; toute version ≥ 17 devrait convenir |
-| Git | 2.51 | |
-| Chromium Playwright | installé par `pnpm --filter @cecaw/e2e install:browsers` | tests E2E uniquement |
+| Outil               | Version vérifiée                                         | Remarque                                             |
+| ------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| Node.js             | 24.11                                                    | `node -v`                                            |
+| pnpm                | 12.23                                                    | version figée dans `package.json` (`packageManager`) |
+| PostgreSQL          | 19.0 (service Windows natif)                             | voir D-001 ; toute version ≥ 17 devrait convenir     |
+| Git                 | 2.51                                                     |                                                      |
+| Chromium Playwright | installé par `pnpm --filter @cecaw/e2e install:browsers` | tests E2E uniquement                                 |
 
 Ports utilisés : web 3000, mobile 3001, API 4000, PostgreSQL 5432. Vérifier leur disponibilité avant
 le démarrage ; ne pas arrêter un processus inconnu qui les occuperait.
@@ -24,6 +24,7 @@ le démarrage ; ne pas arrêter un processus inconnu qui les occuperait.
    - `DEMO_PASSWORD` : mot de passe des comptes de démonstration.
 
    Pour générer un secret : `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+
 3. Laisser `APP_MODE=DEMO`. Le mode `PRODUCTION` exige une configuration, des bases et des secrets
    distincts et une décision formelle de mise en service (§5.4) ; il n'est jamais activé par défaut.
 

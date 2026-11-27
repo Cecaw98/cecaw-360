@@ -60,7 +60,9 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
           },
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
-      return typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+      return typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming)
+        ? incoming
+        : randomUUID();
     },
     trustProxy: false,
     bodyLimit: 1_048_576,
@@ -216,7 +218,9 @@ function setErrorHandling(app: FastifyInstance) {
     request.log.error({ err: error }, 'Erreur interne');
     return reply.code(500).send({
       code: 'INTERNAL_ERROR',
-      message: 'Une erreur interne est survenue. Si le problème persiste, communiquez cet identifiant : ' + requestId,
+      message:
+        'Une erreur interne est survenue. Si le problème persiste, communiquez cet identifiant : ' +
+        requestId,
       requestId,
     });
   });

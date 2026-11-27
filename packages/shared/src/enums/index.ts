@@ -157,7 +157,12 @@ export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
 export const COUNTER_VERIFICATION_STATUSES = ['DRAFT', 'SUBMITTED'] as const;
 export type CounterVerificationStatus = (typeof COUNTER_VERIFICATION_STATUSES)[number];
 
-export const DISCREPANCY_KINDS = ['CONCORDANT', 'DIVERGENT', 'NON_VERIFIABLE', 'INCOMPLET'] as const;
+export const DISCREPANCY_KINDS = [
+  'CONCORDANT',
+  'DIVERGENT',
+  'NON_VERIFIABLE',
+  'INCOMPLET',
+] as const;
 export type DiscrepancyKind = (typeof DISCREPANCY_KINDS)[number];
 
 export const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH'] as const;

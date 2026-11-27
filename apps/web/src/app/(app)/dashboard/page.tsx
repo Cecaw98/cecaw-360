@@ -20,8 +20,8 @@ export default function DashboardPage() {
       </div>
 
       <Alert tone="info">
-        Les indicateurs K01 à K10 et les tableaux de bord seront disponibles à l’étape 4. Aucun chiffre
-        n’est affiché tant qu’il n’est pas calculé depuis la base.
+        Les indicateurs K01 à K10 et les tableaux de bord seront disponibles à l’étape 4. Aucun
+        chiffre n’est affiché tant qu’il n’est pas calculé depuis la base.
       </Alert>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -31,7 +31,9 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {user.agencyScope.length === 0 ? (
-              <p className="text-cecaw-gray-700 text-sm">Aucune agence n’est rattachée à votre compte.</p>
+              <p className="text-cecaw-gray-700 text-sm">
+                Aucune agence n’est rattachée à votre compte.
+              </p>
             ) : (
               <ul className="flex flex-col gap-1 text-sm">
                 {user.agencyScope.map((a) => (
@@ -43,7 +45,8 @@ export default function DashboardPage() {
               </ul>
             )}
             <p className="text-cecaw-gray-500 mt-3 text-xs">
-              Vos accès sont limités à ces agences, pour les listes comme pour les indicateurs et les exports.
+              Vos accès sont limités à ces agences, pour les listes comme pour les indicateurs et
+              les exports.
             </p>
           </CardContent>
         </Card>

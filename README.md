@@ -8,16 +8,16 @@ Application interne de **CECAW FINANCE S.A.** (établissement de microfinance, C
 
 ## Composants
 
-| Dossier | Rôle | Port |
-|---|---|---|
-| `apps/api` | API métier Fastify (REST `/api/v1`, OpenAPI sur `/docs`) | 4000 |
-| `apps/web` | Supervision et pilotage (Next.js) | 3000 |
-| `apps/mobile` | PWA des agents terrain (React + Vite) | 3001 |
-| `packages/database` | Schéma Prisma, migrations, garde d'environnement, seed | — |
-| `packages/shared` | Règles métier communes : enums, permissions, workflows, schémas Zod, client API | — |
-| `packages/ui` | Jetons de design et composants communs | — |
-| `packages/config` | Configuration TypeScript / ESLint partagée | — |
-| `tests/e2e` | Tests de bout en bout Playwright | — |
+| Dossier             | Rôle                                                                            | Port |
+| ------------------- | ------------------------------------------------------------------------------- | ---- |
+| `apps/api`          | API métier Fastify (REST `/api/v1`, OpenAPI sur `/docs`)                        | 4000 |
+| `apps/web`          | Supervision et pilotage (Next.js)                                               | 3000 |
+| `apps/mobile`       | PWA des agents terrain (React + Vite)                                           | 3001 |
+| `packages/database` | Schéma Prisma, migrations, garde d'environnement, seed                          | —    |
+| `packages/shared`   | Règles métier communes : enums, permissions, workflows, schémas Zod, client API | —    |
+| `packages/ui`       | Jetons de design et composants communs                                          | —    |
+| `packages/config`   | Configuration TypeScript / ESLint partagée                                      | —    |
+| `tests/e2e`         | Tests de bout en bout Playwright                                                | —    |
 
 Références : [cahier des charges](docs/CAHIER_DES_CHARGES.md) · [registre des décisions](docs/business/DECISIONS.md) ·
 [matrice de traçabilité](docs/business/TRACEABILITY_MATRIX.md) · [recette](docs/testing/RECETTE_MVP.md) ·
@@ -41,18 +41,18 @@ Comptes de démonstration : voir [README_DEMO.md](README_DEMO.md).
 
 ## Commandes
 
-| Commande | Effet |
-|---|---|
-| `pnpm dev` | Lance API, web et mobile en développement |
-| `pnpm build` | Build de production de tous les paquets |
-| `pnpm lint` / `pnpm typecheck` | Contrôles statiques |
-| `pnpm test` | Tests unitaires et d'intégration (base `cecaw360_test`) |
-| `pnpm test:e2e` | Tests Playwright (API démarrée sur la base de test) |
-| `pnpm db:setup` | Crée rôle et bases (superutilisateur, `APP_MODE=DEMO` uniquement) |
-| `pnpm db:migrate` | Migrations versionnées (jamais `prisma db push`) |
-| `pnpm db:seed` | Seed de démonstration (refusé hors base DEMO) |
-| `pnpm db:reset:demo` | Réinitialise la base DEMO après vérification de la garde |
-| `pnpm demo:check` | Vérifications de la démonstration (complété à l'étape 5) |
+| Commande                       | Effet                                                             |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `pnpm dev`                     | Lance API, web et mobile en développement                         |
+| `pnpm build`                   | Build de production de tous les paquets                           |
+| `pnpm lint` / `pnpm typecheck` | Contrôles statiques                                               |
+| `pnpm test`                    | Tests unitaires et d'intégration (base `cecaw360_test`)           |
+| `pnpm test:e2e`                | Tests Playwright (API démarrée sur la base de test)               |
+| `pnpm db:setup`                | Crée rôle et bases (superutilisateur, `APP_MODE=DEMO` uniquement) |
+| `pnpm db:migrate`              | Migrations versionnées (jamais `prisma db push`)                  |
+| `pnpm db:seed`                 | Seed de démonstration (refusé hors base DEMO)                     |
+| `pnpm db:reset:demo`           | Réinitialise la base DEMO après vérification de la garde          |
+| `pnpm demo:check`              | Vérifications de la démonstration (complété à l'étape 5)          |
 
 ## Principes non négociables
 

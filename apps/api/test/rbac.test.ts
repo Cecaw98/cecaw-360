@@ -15,7 +15,7 @@ afterAll(async () => teardown(ctx));
 const codes = (items: { code: string }[]) => items.map((i) => i.code).sort();
 
 describe('Agences et zones', () => {
-  it("un agent ne voit que sa propre agence", async () => {
+  it('un agent ne voit que sa propre agence', async () => {
     const s = await login(ctx.app, 'AGT-001');
     const res = await get(ctx.app, s, '/api/v1/agencies');
     expect(res.statusCode).toBe(200);
@@ -30,7 +30,7 @@ describe('Agences et zones', () => {
     expect((await get(ctx.app, s, `/api/v1/agencies/${agencyId('AG-01')}`)).statusCode).toBe(200);
   });
 
-  it("un filtre de zone sur une autre agence ne renvoie rien (intersection avec le périmètre)", async () => {
+  it('un filtre de zone sur une autre agence ne renvoie rien (intersection avec le périmètre)', async () => {
     const s = await login(ctx.app, 'AGT-001');
     const res = await get(ctx.app, s, `/api/v1/zones?agencyId=${agencyId('AG-02')}`);
     expect(res.statusCode).toBe(200);
@@ -43,7 +43,10 @@ describe('Agences et zones', () => {
 
   it('un responsable régional ne voit que les agences de sa région', async () => {
     const s = await login(ctx.app, 'RR-01');
-    expect(codes((await get(ctx.app, s, '/api/v1/agencies')).json().items)).toEqual(['AG-01', 'AG-02']);
+    expect(codes((await get(ctx.app, s, '/api/v1/agencies')).json().items)).toEqual([
+      'AG-01',
+      'AG-02',
+    ]);
   });
 
   it('la Direction voit les six agences, car son périmètre les liste explicitement', async () => {
@@ -56,12 +59,17 @@ describe('Agences et zones', () => {
     const scope = await ctx.prisma.userAgencyScope.findFirstOrThrow({
       where: { userId: dg.id, agencyId: agencyId('AG-06') },
     });
-    await ctx.prisma.userAgencyScope.update({ where: { id: scope.id }, data: { validTo: new Date(Date.now() - 1000) } });
+    await ctx.prisma.userAgencyScope.update({
+      where: { id: scope.id },
+      data: { validTo: new Date(Date.now() - 1000) },
+    });
     try {
       const s = await login(ctx.app, 'DG-02');
       const res = await get(ctx.app, s, `/api/v1/agencies/${agencyId('AG-06')}`);
       expect(res.statusCode).toBe(404);
-      expect(codes((await get(ctx.app, s, '/api/v1/agencies')).json().items)).not.toContain('AG-06');
+      expect(codes((await get(ctx.app, s, '/api/v1/agencies')).json().items)).not.toContain(
+        'AG-06',
+      );
     } finally {
       await ctx.prisma.userAgencyScope.update({ where: { id: scope.id }, data: { validTo: null } });
     }
@@ -69,20 +77,22 @@ describe('Agences et zones', () => {
 });
 
 describe('Utilisateurs', () => {
-  it("refuse la liste des utilisateurs à un agent terrain (403)", async () => {
+  it('refuse la liste des utilisateurs à un agent terrain (403)', async () => {
     const s = await login(ctx.app, 'AGT-001');
     const res = await get(ctx.app, s, '/api/v1/users');
     expect(res.statusCode).toBe(403);
     expect(res.json().code).toBe('FORBIDDEN');
   });
 
-  it("un superviseur ne liste que les utilisateurs de son agence", async () => {
+  it('un superviseur ne liste que les utilisateurs de son agence', async () => {
     const s = await login(ctx.app, 'SUP-01');
     const res = await get(ctx.app, s, '/api/v1/users?pageSize=100');
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.total).toBeGreaterThan(0);
-    expect(new Set(body.items.map((u: { agencyId: string }) => u.agencyId))).toEqual(new Set([agencyId('AG-01')]));
+    expect(new Set(body.items.map((u: { agencyId: string }) => u.agencyId))).toEqual(
+      new Set([agencyId('AG-01')]),
+    );
   });
 
   it("un superviseur ne peut pas lire un utilisateur d'une autre agence par son identifiant (404)", async () => {
@@ -91,7 +101,7 @@ describe('Utilisateurs', () => {
     expect((await get(ctx.app, s, `/api/v1/users/${other.id}`)).statusCode).toBe(404);
   });
 
-  it("un filtre explicite sur une autre agence ne contourne pas le périmètre", async () => {
+  it('un filtre explicite sur une autre agence ne contourne pas le périmètre', async () => {
     const s = await login(ctx.app, 'SUP-01');
     const res = await get(ctx.app, s, `/api/v1/users?agencyId=${agencyId('AG-02')}`);
     expect(res.statusCode).toBe(200);

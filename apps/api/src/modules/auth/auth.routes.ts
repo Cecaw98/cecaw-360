@@ -5,7 +5,10 @@ import { errorResponses } from '../../lib/openapi.js';
 import { AuthController } from './auth.controller.js';
 import type { AuthService } from './auth.service.js';
 
-export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService }> = async (app, opts) => {
+export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService }> = async (
+  app,
+  opts,
+) => {
   const controller = new AuthController(opts.authService);
   const tags = ['Authentification'];
 

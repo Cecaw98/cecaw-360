@@ -4,7 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runSeed } from '../prisma/seed/run.ts';
 import { loadRootEnv, requireEnv } from '../src/env.ts';
 import { assertDatabaseKind } from '../src/guard.ts';
-import { $Enums, type PrismaClient, createPrismaClient, isProtectionViolation } from '../src/index.ts';
+import {
+  $Enums,
+  type PrismaClient,
+  createPrismaClient,
+  isProtectionViolation,
+} from '../src/index.ts';
 
 loadRootEnv();
 const url = requireEnv('TEST_DATABASE_URL');
@@ -35,7 +40,9 @@ afterAll(async () => {
 
 describe("Garde d'environnement", () => {
   it('refuse la base de test pour une opération DEMO', async () => {
-    await expect(assertDatabaseKind(url, 'DEMO')).rejects.toThrow(/n'est pas la base de démonstration/);
+    await expect(assertDatabaseKind(url, 'DEMO')).rejects.toThrow(
+      /n'est pas la base de démonstration/,
+    );
   });
 
   it('refuse toute opération hors APP_MODE=DEMO', async () => {
@@ -60,13 +67,17 @@ describe('Seed de démonstration', () => {
     expect(await prisma.role.count()).toBe(shared.ROLE_CODES.length);
     const withoutScope = await prisma.user.count({ where: { agencyScopes: { none: {} } } });
     expect(withoutScope).toBe(0);
-    const agents = await prisma.user.count({ where: { roles: { some: { role: { code: 'AGENT_TERRAIN' } } } } });
+    const agents = await prisma.user.count({
+      where: { roles: { some: { role: { code: 'AGENT_TERRAIN' } } } },
+    });
     expect(agents).toBe(15);
   });
 
   it('rattache chaque lieu à l’agence de son propriétaire', async () => {
     const locations = await prisma.location.findMany();
-    const clients = new Map((await prisma.clientReference.findMany()).map((c) => [c.id, c.agencyId]));
+    const clients = new Map(
+      (await prisma.clientReference.findMany()).map((c) => [c.id, c.agencyId]),
+    );
     const prospects = new Map((await prisma.prospect.findMany()).map((p) => [p.id, p.agencyId]));
     for (const l of locations) {
       const owner = l.ownerType === 'CLIENT' ? clients.get(l.ownerId) : prospects.get(l.ownerId);
@@ -85,9 +96,17 @@ describe('Enums Prisma alignés sur @cecaw/shared', () => {
     ['GpsCoherenceStatus', shared.GPS_COHERENCE_STATUSES, $Enums.GpsCoherenceStatus],
     ['ProspectStatus', shared.PROSPECT_STATUSES, $Enums.ProspectStatus],
     ['LocationType', shared.LOCATION_TYPES, $Enums.LocationType],
-    ['LocationVerificationStatus', shared.LOCATION_VERIFICATION_STATUSES, $Enums.LocationVerificationStatus],
+    [
+      'LocationVerificationStatus',
+      shared.LOCATION_VERIFICATION_STATUSES,
+      $Enums.LocationVerificationStatus,
+    ],
     ['ActionStatus', shared.ACTION_STATUSES, $Enums.ActionStatus],
-    ['PromiseVerificationOutcome', shared.PROMISE_VERIFICATION_OUTCOMES, $Enums.PromiseVerificationOutcome],
+    [
+      'PromiseVerificationOutcome',
+      shared.PROMISE_VERIFICATION_OUTCOMES,
+      $Enums.PromiseVerificationOutcome,
+    ],
     ['DiscrepancyKind', shared.DISCREPANCY_KINDS, $Enums.DiscrepancyKind],
     ['SourceSystem', shared.SOURCE_SYSTEMS, $Enums.SourceSystem],
   ];
@@ -107,7 +126,12 @@ describe('Protections en écriture (triggers)', () => {
     });
     const type = await prisma.missionType.upsert({
       where: { code: 'TEST_TYPE' },
-      create: { code: 'TEST_TYPE', name: 'Type de test', domain: 'PROSPECTION', formTemplateId: form.id },
+      create: {
+        code: 'TEST_TYPE',
+        name: 'Type de test',
+        domain: 'PROSPECTION',
+        formTemplateId: form.id,
+      },
       update: {},
     });
     const mission = await prisma.mission.create({
@@ -176,7 +200,9 @@ describe('Protections en écriture (triggers)', () => {
     const upd = await prisma.reportVersion
       .update({ where: { id: version.id }, data: { hash: 'b'.repeat(64) } })
       .catch((e: unknown) => e);
-    const del = await prisma.reportVersion.delete({ where: { id: version.id } }).catch((e: unknown) => e);
+    const del = await prisma.reportVersion
+      .delete({ where: { id: version.id } })
+      .catch((e: unknown) => e);
     expect(isProtectionViolation(upd)).toBe(true);
     expect(isProtectionViolation(del)).toBe(true);
   });
@@ -188,7 +214,9 @@ describe('Protections en écriture (triggers)', () => {
     const upd = await prisma.auditEvent
       .update({ where: { id: event.id }, data: { action: 'FALSIFIE' } })
       .catch((e: unknown) => e);
-    const del = await prisma.auditEvent.delete({ where: { id: event.id } }).catch((e: unknown) => e);
+    const del = await prisma.auditEvent
+      .delete({ where: { id: event.id } })
+      .catch((e: unknown) => e);
     expect(isProtectionViolation(upd)).toBe(true);
     expect(isProtectionViolation(del)).toBe(true);
   });

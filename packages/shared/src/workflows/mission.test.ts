@@ -53,7 +53,9 @@ describe('Cycle de vie des missions (D-003)', () => {
       ok: false,
       code: 'REASON_REQUIRED',
     });
-    expect(checkMissionTransition({ from: 'PLANNED', action, reason: 'Client absent' }).ok).toBe(true);
+    expect(checkMissionTransition({ from: 'PLANNED', action, reason: 'Client absent' }).ok).toBe(
+      true,
+    );
   });
 
   it('exige un motif pour une réaffectation', () => {

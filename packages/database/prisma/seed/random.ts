@@ -56,7 +56,8 @@ export function anchorDate(): Date {
   const raw = process.env.DEMO_ANCHOR_DATE?.trim();
   if (raw) {
     const d = new Date(`${raw}T00:00:00.000Z`);
-    if (Number.isNaN(d.getTime())) throw new Error(`DEMO_ANCHOR_DATE invalide : « ${raw} » (AAAA-MM-JJ attendu).`);
+    if (Number.isNaN(d.getTime()))
+      throw new Error(`DEMO_ANCHOR_DATE invalide : « ${raw} » (AAAA-MM-JJ attendu).`);
     return d;
   }
   const now = new Date();

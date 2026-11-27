@@ -145,10 +145,32 @@ export async function seedClients(
     const statusRoll = rng.next();
     const status = statusRoll < 0.6 ? 'VERIFIED' : statusRoll < 0.85 ? 'VISITED' : 'DECLARED';
     if (rng.chance(0.55)) {
-      locations.push(locationData(rng, agency, { type: 'CLIENT', id }, 'HOME', status, `client:${i}:home`, agentId, verifiedAt));
+      locations.push(
+        locationData(
+          rng,
+          agency,
+          { type: 'CLIENT', id },
+          'HOME',
+          status,
+          `client:${i}:home`,
+          agentId,
+          verifiedAt,
+        ),
+      );
     }
     if (rng.chance(0.2)) {
-      locations.push(locationData(rng, agency, { type: 'CLIENT', id }, 'BUSINESS', status, `client:${i}:business`, agentId, verifiedAt));
+      locations.push(
+        locationData(
+          rng,
+          agency,
+          { type: 'CLIENT', id },
+          'BUSINESS',
+          status,
+          `client:${i}:business`,
+          agentId,
+          verifiedAt,
+        ),
+      );
     }
   }
   await prisma.clientReference.createMany({ data: clients, skipDuplicates: true });
@@ -174,7 +196,9 @@ export async function seedClients(
     const activity = rng.pick(ACTIVITIES);
     // Un prospect converti conserve son identifiant et pointe vers un client de la même agence.
     const convertedClient =
-      status === 'CONVERTED' ? clients.find((c) => c.agencyId === seedId('agency', agency.code) && rng.chance(0.2)) : undefined;
+      status === 'CONVERTED'
+        ? clients.find((c) => c.agencyId === seedId('agency', agency.code) && rng.chance(0.2))
+        : undefined;
     prospects.push({
       id,
       reference: `PRO-${createdAt.getUTCFullYear()}-${pad(i, 4)}`,
@@ -195,7 +219,16 @@ export async function seedClients(
     } as const);
     if (rng.chance(0.45)) {
       locations.push(
-        locationData(rng, agency, { type: 'PROSPECT', id }, 'BUSINESS', rng.chance(0.7) ? 'DECLARED' : 'VISITED', `prospect:${i}:business`, null, null),
+        locationData(
+          rng,
+          agency,
+          { type: 'PROSPECT', id },
+          'BUSINESS',
+          rng.chance(0.7) ? 'DECLARED' : 'VISITED',
+          `prospect:${i}:business`,
+          null,
+          null,
+        ),
       );
     }
   }
@@ -204,7 +237,10 @@ export async function seedClients(
 
   for (const source of ['CLOUDBANK', 'AUXOBANK'] as const) {
     const count = clients.filter((c) => c.sourceSystem === source).length;
-    await prisma.importBatch.update({ where: { id: batches[source] }, data: { importedCount: count } });
+    await prisma.importBatch.update({
+      where: { id: batches[source] },
+      data: { importedCount: count },
+    });
   }
   return { clients: clients.length, prospects: prospects.length, locations: locations.length };
 }

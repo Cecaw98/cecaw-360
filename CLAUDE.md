@@ -63,16 +63,16 @@ La section 2.7 du cahier des charges (design institutionnel) **prime sur les rec
 
 ## Skills du projet (`.claude/skills/`)
 
-| Skill | Quand l'utiliser |
-|---|---|
+| Skill                     | Quand l'utiliser                                                 |
+| ------------------------- | ---------------------------------------------------------------- |
 | `cecaw-garde-fous-metier` | Après toute modification, avant de considérer une tâche terminée |
-| `cecaw-module-api` | Créer ou étendre un module de `apps/api` |
-| `cecaw-formulaire-metier` | Créer ou faire évoluer un formulaire versionné |
-| `cecaw-offline-sync` | Toute opération hors connexion de la PWA |
-| `cecaw-kpi` | Implémenter ou corriger K01–K10 |
-| `cecaw-seed-demo` | Seed et données de démonstration |
-| `cecaw-validation-etape` | Clôturer chacune des 5 étapes |
-| `cecaw-repetition-demo` | Répéter le scénario du 17 décembre |
+| `cecaw-module-api`        | Créer ou étendre un module de `apps/api`                         |
+| `cecaw-formulaire-metier` | Créer ou faire évoluer un formulaire versionné                   |
+| `cecaw-offline-sync`      | Toute opération hors connexion de la PWA                         |
+| `cecaw-kpi`               | Implémenter ou corriger K01–K10                                  |
+| `cecaw-seed-demo`         | Seed et données de démonstration                                 |
+| `cecaw-validation-etape`  | Clôturer chacune des 5 étapes                                    |
+| `cecaw-repetition-demo`   | Répéter le scénario du 17 décembre                               |
 
 ## Suivi
 

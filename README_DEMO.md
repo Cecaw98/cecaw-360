@@ -17,18 +17,18 @@ réaligne les comptes sur la valeur courante de `DEMO_PASSWORD` et les déverrou
 On se connecte avec le **matricule** (insensible à la casse) ou l'adresse e-mail
 `<matricule>@demo.cecaw360.local`.
 
-| Profil | Matricule | Périmètre d'agences |
-|---|---|---|
-| Agent terrain | `AGT-001` | AG-01 Agence Douala Akwa |
-| Agent terrain (autre agence, contrôle négatif) | `AGT-004` | AG-02 Agence Douala Bonabéri |
-| Superviseur | `SUP-01` | AG-01 |
-| Chef d'agence | `CHF-01` | AG-01 |
-| Recouvrement | `REC-01` | AG-01 |
-| Responsable régional | `RR-01` | AG-01, AG-02 (Région Littoral fictive) |
-| Contrôle et audit | `CTL-01` | les 6 agences |
-| Direction générale | `DG-01` | les 6 agences |
-| Administrateur fonctionnel | `ADF-01` | les 6 agences |
-| Administrateur IT | `AIT-01` | les 6 agences |
+| Profil                                         | Matricule | Périmètre d'agences                    |
+| ---------------------------------------------- | --------- | -------------------------------------- |
+| Agent terrain                                  | `AGT-001` | AG-01 Agence Douala Akwa               |
+| Agent terrain (autre agence, contrôle négatif) | `AGT-004` | AG-02 Agence Douala Bonabéri           |
+| Superviseur                                    | `SUP-01`  | AG-01                                  |
+| Chef d'agence                                  | `CHF-01`  | AG-01                                  |
+| Recouvrement                                   | `REC-01`  | AG-01                                  |
+| Responsable régional                           | `RR-01`   | AG-01, AG-02 (Région Littoral fictive) |
+| Contrôle et audit                              | `CTL-01`  | les 6 agences                          |
+| Direction générale                             | `DG-01`   | les 6 agences                          |
+| Administrateur fonctionnel                     | `ADF-01`  | les 6 agences                          |
+| Administrateur IT                              | `AIT-01`  | les 6 agences                          |
 
 Le seed crée au total 42 comptes : 15 agents terrain (`AGT-001` à `AGT-015`), 6 superviseurs, 6 chefs
 d'agence, 6 agents de recouvrement, 3 responsables régionaux, 2 contrôleurs, 2 Direction, 2 administrateurs.

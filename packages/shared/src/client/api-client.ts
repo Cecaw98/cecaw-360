@@ -67,7 +67,12 @@ export function createApiClient(options: ApiClientOptions) {
     if (res.status === 204) return undefined as T;
     const data: unknown = await res.json().catch(() => null);
     if (!res.ok) {
-      const err = (data ?? {}) as { code?: string; message?: string; requestId?: string; details?: unknown };
+      const err = (data ?? {}) as {
+        code?: string;
+        message?: string;
+        requestId?: string;
+        details?: unknown;
+      };
       throw new ApiClientError(
         res.status,
         err.code ?? 'INTERNAL_ERROR',

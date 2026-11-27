@@ -47,7 +47,9 @@ try {
     );
     console.log(`Rôle « ${appUser} » créé.`);
   } else {
-    await client.query(`ALTER ROLE ${appUser} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD ${pwLiteral}`);
+    await client.query(
+      `ALTER ROLE ${appUser} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD ${pwLiteral}`,
+    );
     console.log(`Rôle « ${appUser} » déjà présent : attributs et mot de passe alignés sur .env.`);
   }
 
@@ -59,7 +61,9 @@ try {
     );
     const current = exists.rows[0];
     if (!current) {
-      await client.query(`CREATE DATABASE ${name} OWNER ${appUser} ENCODING 'UTF8' TEMPLATE template0`);
+      await client.query(
+        `CREATE DATABASE ${name} OWNER ${appUser} ENCODING 'UTF8' TEMPLATE template0`,
+      );
       console.log(`Base « ${name} » créée.`);
     } else {
       if (current.marker && current.marker !== DATABASE_MARKERS[kind]) {

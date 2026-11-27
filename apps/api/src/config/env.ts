@@ -28,7 +28,9 @@ export type AppConfig = z.infer<typeof envSchema> & {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')} : ${i.message}`).join('\n');
+    const issues = parsed.error.issues
+      .map((i) => `  - ${i.path.join('.')} : ${i.message}`)
+      .join('\n');
     throw new Error(`Configuration invalide (voir .env.example) :\n${issues}`);
   }
   const c = parsed.data;

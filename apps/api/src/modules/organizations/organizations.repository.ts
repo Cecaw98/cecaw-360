@@ -20,7 +20,10 @@ export class OrganizationsRepository {
   }
 
   listZones(agencyIds: string[]) {
-    return this.prisma.zone.findMany({ where: { agencyId: { in: agencyIds } }, orderBy: { code: 'asc' } });
+    return this.prisma.zone.findMany({
+      where: { agencyId: { in: agencyIds } },
+      orderBy: { code: 'asc' },
+    });
   }
 
   async listUsers(agencyIds: string[], page: number, pageSize: number, role?: RoleCode) {

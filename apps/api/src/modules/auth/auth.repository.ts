@@ -28,7 +28,10 @@ export class AuthRepository {
   }
 
   recordFailedLogin(userId: string, failedLoginCount: number, lockedUntil: Date | null) {
-    return this.prisma.user.update({ where: { id: userId }, data: { failedLoginCount, lockedUntil } });
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { failedLoginCount, lockedUntil },
+    });
   }
 
   recordSuccessfulLogin(userId: string, at: Date) {
@@ -59,7 +62,13 @@ export class AuthRepository {
   /** Rotation : révoque l'ancienne session et crée la suivante, atomiquement. */
   rotateSession(
     oldId: string,
-    next: { userId: string; tokenHash: string; familyId: string; expiresAt: Date; deviceId: string | null },
+    next: {
+      userId: string;
+      tokenHash: string;
+      familyId: string;
+      expiresAt: Date;
+      deviceId: string | null;
+    },
     at: Date,
   ) {
     return this.prisma.$transaction(async (tx) => {

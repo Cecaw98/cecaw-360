@@ -33,9 +33,27 @@ export function buildUserPlan(): SeedUser[] {
   for (const a of AGENCIES) {
     const n = a.code.slice(-2);
     const rr = `RR-${a.regionCode.slice(-2)}`;
-    users.push({ employeeCode: `CHF-${n}`, role: 'CHEF_AGENCE', agencyCode: a.code, scopeAgencyCodes: [a.code], supervisorCode: rr });
-    users.push({ employeeCode: `SUP-${n}`, role: 'SUPERVISEUR', agencyCode: a.code, scopeAgencyCodes: [a.code], supervisorCode: `CHF-${n}` });
-    users.push({ employeeCode: `REC-${n}`, role: 'RECOUVREMENT', agencyCode: a.code, scopeAgencyCodes: [a.code], supervisorCode: `CHF-${n}` });
+    users.push({
+      employeeCode: `CHF-${n}`,
+      role: 'CHEF_AGENCE',
+      agencyCode: a.code,
+      scopeAgencyCodes: [a.code],
+      supervisorCode: rr,
+    });
+    users.push({
+      employeeCode: `SUP-${n}`,
+      role: 'SUPERVISEUR',
+      agencyCode: a.code,
+      scopeAgencyCodes: [a.code],
+      supervisorCode: `CHF-${n}`,
+    });
+    users.push({
+      employeeCode: `REC-${n}`,
+      role: 'RECOUVREMENT',
+      agencyCode: a.code,
+      scopeAgencyCodes: [a.code],
+      supervisorCode: `CHF-${n}`,
+    });
     for (let i = 0; i < a.fieldAgents; i++) {
       agentNo += 1;
       users.push({
@@ -58,12 +76,23 @@ export function buildUserPlan(): SeedUser[] {
     ['AIT-01', 'ADMIN_IT'],
   ];
   for (const [employeeCode, role] of transverse) {
-    users.push({ employeeCode, role, agencyCode: null, scopeAgencyCodes: allAgencies, supervisorCode: null });
+    users.push({
+      employeeCode,
+      role,
+      agencyCode: null,
+      scopeAgencyCodes: allAgencies,
+      supervisorCode: null,
+    });
   }
   return users;
 }
 
-export async function seedUsers(prisma: PrismaClient, rng: Rng, demoPassword: string, scopeFrom: Date) {
+export async function seedUsers(
+  prisma: PrismaClient,
+  rng: Rng,
+  demoPassword: string,
+  scopeFrom: Date,
+) {
   const plan = buildUserPlan();
   const passwordHash = await hashPassword(demoPassword);
   const roles = await prisma.role.findMany();
@@ -98,7 +127,10 @@ export async function seedUsers(prisma: PrismaClient, rng: Rng, demoPassword: st
     });
   }
   await prisma.userRole.createMany({
-    data: plan.map((u) => ({ userId: seedId('user', u.employeeCode), roleId: roleId.get(u.role)! })),
+    data: plan.map((u) => ({
+      userId: seedId('user', u.employeeCode),
+      roleId: roleId.get(u.role)!,
+    })),
     skipDuplicates: true,
   });
   await prisma.userAgencyScope.createMany({

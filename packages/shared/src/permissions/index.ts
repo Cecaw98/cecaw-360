@@ -250,17 +250,18 @@ const ADMIN_IT: PermissionCode[] = [
   'audit:read:AGENCY',
 ];
 
-export const ROLE_PERMISSIONS: Readonly<Record<RoleCode, readonly PermissionCode[]>> = Object.freeze({
-  AGENT_TERRAIN,
-  SUPERVISEUR,
-  CHEF_AGENCE,
-  RESPONSABLE_REGIONAL,
-  RECOUVREMENT,
-  CONTROLE_AUDIT,
-  DIRECTION_GENERALE,
-  ADMIN_FONCTIONNEL,
-  ADMIN_IT,
-});
+export const ROLE_PERMISSIONS: Readonly<Record<RoleCode, readonly PermissionCode[]>> =
+  Object.freeze({
+    AGENT_TERRAIN,
+    SUPERVISEUR,
+    CHEF_AGENCE,
+    RESPONSABLE_REGIONAL,
+    RECOUVREMENT,
+    CONTROLE_AUDIT,
+    DIRECTION_GENERALE,
+    ADMIN_FONCTIONNEL,
+    ADMIN_IT,
+  });
 
 /** Union dédupliquée des permissions de plusieurs rôles. */
 export function permissionsForRoles(roles: readonly RoleCode[]): PermissionCode[] {

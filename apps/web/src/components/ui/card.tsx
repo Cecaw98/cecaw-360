@@ -4,7 +4,10 @@ import type { HTMLAttributes } from 'react';
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('border-cecaw-gray-300 rounded-[var(--radius-card)] border bg-white shadow-sm', className)}
+      className={cn(
+        'border-cecaw-gray-300 rounded-[var(--radius-card)] border bg-white shadow-sm',
+        className,
+      )}
       {...props}
     />
   );
