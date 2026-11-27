@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+@import '@cecaw/ui/styles/tokens.css';
+
+@source '../../../../packages/ui/src';
+
+/* Cibles tactiles confortables sur smartphones modestes */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
