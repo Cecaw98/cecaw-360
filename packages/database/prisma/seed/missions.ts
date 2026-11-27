@@ -190,7 +190,6 @@ export async function seedMissions(
             : new Date(start.getTime() - rng.int(1, 10) * DAY);
           const steps: HistoryStep[] = [];
           let assignee: string | null = agentId;
-          let status: MissionStatus;
           let startedAt: Date | null = null;
           let completedAt: Date | null = null;
           let closedAt: Date | null = null;
@@ -449,7 +448,7 @@ export async function seedMissions(
             else assignee = null;
           }
 
-          status = current();
+          const status: MissionStatus = current();
           const scheduledAfterPostpone = status === 'POSTPONED' && rng.chance(0.5);
           missions.push({
             id,
