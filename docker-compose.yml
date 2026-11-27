@@ -1,0 +1,24 @@
+# CECAW 360 — PostgreSQL de développement pour les postes équipés de Docker.
+# NON TESTÉ sur le poste de développement initial (Docker absent, décision D-001 : PostgreSQL natif).
+# Les identifiants viennent du .env local ; aucun secret n'est écrit ici.
+# Après démarrage : POSTGRES_ADMIN_URL=postgresql://postgres:<mot-de-passe-encodé>@localhost:5432/postgres
+# puis `pnpm db:setup`.
+services:
+  postgres:
+    image: postgres:19
+    container_name: cecaw360-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD manquant dans .env}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - cecaw360-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cecaw360-pgdata:

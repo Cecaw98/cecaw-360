@@ -1,0 +1,61 @@
+# CECAW 360 — Guide de la démonstration
+
+> Toutes les données sont **fictives** et générées par le seed. Aucune donnée réelle de client CECAW.
+> Le bandeau « DÉMONSTRATION — DONNÉES FICTIVES » est affiché sur le web et le mobile.
+
+## Mot de passe des comptes de démonstration
+
+Tous les comptes de démonstration partagent le mot de passe défini dans la variable
+**`DEMO_PASSWORD`** du fichier `.env` local du poste. Il a été généré aléatoirement à l'installation
+et n'est écrit nulle part ailleurs. Il est haché en Argon2id lors du seed ; relancer `pnpm db:seed`
+réaligne les comptes sur la valeur courante de `DEMO_PASSWORD` et les déverrouille.
+
+**Ces comptes et ce mot de passe ne doivent jamais exister en production.**
+
+## Comptes recommandés pour la démonstration
+
+On se connecte avec le **matricule** (insensible à la casse) ou l'adresse e-mail
+`<matricule>@demo.cecaw360.local`.
+
+| Profil | Matricule | Périmètre d'agences |
+|---|---|---|
+| Agent terrain | `AGT-001` | AG-01 Agence Douala Akwa |
+| Agent terrain (autre agence, contrôle négatif) | `AGT-004` | AG-02 Agence Douala Bonabéri |
+| Superviseur | `SUP-01` | AG-01 |
+| Chef d'agence | `CHF-01` | AG-01 |
+| Recouvrement | `REC-01` | AG-01 |
+| Responsable régional | `RR-01` | AG-01, AG-02 (Région Littoral fictive) |
+| Contrôle et audit | `CTL-01` | les 6 agences |
+| Direction générale | `DG-01` | les 6 agences |
+| Administrateur fonctionnel | `ADF-01` | les 6 agences |
+| Administrateur IT | `AIT-01` | les 6 agences |
+
+Le seed crée au total 42 comptes : 15 agents terrain (`AGT-001` à `AGT-015`), 6 superviseurs, 6 chefs
+d'agence, 6 agents de recouvrement, 3 responsables régionaux, 2 contrôleurs, 2 Direction, 2 administrateurs.
+Les noms de personnes sont des combinaisons synthétiques ; les téléphones utilisent le préfixe `+237 000`,
+qui ne correspond à aucun abonné réel.
+
+## Données générées (D-012)
+
+- 3 régions et 6 agences **fictives** (noms géographiques plausibles, sans prétendre correspondre à
+  l'inventaire officiel de CECAW), 2 zones par agence.
+- Environ 600 clients (extractions de démonstration `CB-DEMO-…` / `AX-DEMO-…`), 250 prospects,
+  environ 500 lieux, sur un historique de 6 mois calculé à partir de `DEMO_ANCHOR_DATE`.
+- Les missions, rapports, contre-vérifications, actions, promesses et snapshots de débiteurs sont
+  ajoutés aux étapes 2 à 4.
+
+### Chiffres attendus du jeu de recouvrement (étape 4, D-006)
+
+Sur le dernier snapshot : 120 débiteurs éligibles, 75 avec action, 48 contactés, 45 sans action, soit
+**couverture 62,5 % · contact 40 % · sans action 45**. Ces valeurs sont recalculées depuis la base par
+le service KPI ; elles ne figurent que dans ce document et dans les tests.
+
+## Réinitialiser la démonstration
+
+```bash
+pnpm db:reset:demo   # vérifie APP_MODE=DEMO, le nom de base et le marqueur CECAW360:DEMO
+pnpm db:seed
+```
+
+Pour le jour J, fixer `DEMO_ANCHOR_DATE=2026-12-17` dans `.env` avant le seed (D-007), afin que
+« aujourd'hui », « en retard » et « échue » correspondent à la date de la présentation.

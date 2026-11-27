@@ -1,11 +1,22 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": [".env"],
-  "globalEnv": ["APP_MODE", "NODE_ENV"],
+  "globalDependencies": [
+    ".env"
+  ],
+  "globalEnv": [
+    "APP_MODE",
+    "NODE_ENV"
+  ],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ]
     },
     "dev": {
       "cache": false,
@@ -14,6 +25,9 @@
     "lint": {},
     "typecheck": {},
     "test": {
+      "dependsOn": [
+        "^test"
+      ],
       "cache": false
     }
   }
