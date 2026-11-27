@@ -24,6 +24,7 @@ export default defineConfig({
     timezoneId: 'Africa/Douala',
   },
   projects: [
+    { name: 'cross', testMatch: /cross\..*\.spec\.ts/ },
     {
       name: 'web',
       testMatch: /web\..*\.spec\.ts/,

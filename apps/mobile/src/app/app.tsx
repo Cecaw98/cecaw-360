@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileShell } from '@/components/mobile-shell';
 import { LoginPage } from '@/features/auth/login-page';
 import { useSession } from '@/features/auth/use-session';
+import { MissionDetailPage } from '@/features/missions/mission-detail-page';
+import { MissionsPage } from '@/features/missions/missions-page';
 import { TodayPage } from '@/features/today/today-page';
 import { UpdatePrompt } from './update-prompt';
 
@@ -36,6 +38,22 @@ export function App() {
           element={
             <Protected>
               <TodayPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/missions"
+          element={
+            <Protected>
+              <MissionsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/missions/:id"
+          element={
+            <Protected>
+              <MissionDetailPage />
             </Protected>
           }
         />

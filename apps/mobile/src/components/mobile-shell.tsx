@@ -2,7 +2,7 @@ import { ROLE_LABELS, type AuthSession } from '@cecaw/shared';
 import { DemoBanner } from '@cecaw/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { SESSION_KEY } from '@/features/auth/use-session';
 import { api } from '@/services/api';
 import { useOnline } from '@/services/device';
@@ -42,16 +42,33 @@ export function MobileShell({ session, children }: { session: AuthSession; child
         </span>
       </header>
       <main className="flex-1 p-4">{children}</main>
-      <footer className="border-cecaw-gray-300 border-t bg-white p-3">
+      <nav
+        aria-label="Navigation"
+        className="border-cecaw-gray-300 sticky bottom-0 grid grid-cols-3 border-t bg-white text-sm font-semibold"
+      >
+        {[
+          ['/today', 'Aujourd’hui'],
+          ['/missions', 'Missions'],
+        ].map(([to, label]) => (
+          <NavLink
+            key={to}
+            to={to!}
+            className={({ isActive }) =>
+              `flex h-14 items-center justify-center ${isActive ? 'text-cecaw-blue-900 border-cecaw-yellow border-t-4' : 'text-cecaw-gray-700'}`
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
         <button
           type="button"
           onClick={logout}
           disabled={!online}
-          className="border-cecaw-gray-300 text-cecaw-blue-900 h-11 w-full rounded-md border font-semibold disabled:opacity-60"
+          className="text-cecaw-gray-700 h-14 text-sm disabled:opacity-60"
         >
-          Se déconnecter
+          Déconnexion
         </button>
-      </footer>
+      </nav>
     </div>
   );
 }

@@ -38,6 +38,26 @@ export function doualaDayKey(value: Date | string): string {
   return dayKeyFormatter.format(toDate(value));
 }
 
+/**
+ * Décalage fixe de Douala (UTC+1, pas d'heure d'été au Cameroun). Utilisé uniquement pour
+ * convertir une saisie « date + heure locale » en instant UTC.
+ */
+export const DOUALA_UTC_OFFSET = '+01:00';
+
+/** Saisie locale (AAAA-MM-JJ, HH:MM) à Douala -> ISO UTC. */
+export function doualaLocalToIso(date: string, time: string): string {
+  return new Date(`${date}T${time}:00${DOUALA_UTC_OFFSET}`).toISOString();
+}
+
+/** Heure locale à Douala (HH:MM) d'un instant. */
+export function doualaTime(value: Date | string): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: DISPLAY_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(toDate(value));
+}
+
 /** Ex. « 17/12/2026 » à l'heure de Douala. */
 export function formatDateDouala(value: Date | string): string {
   return dateFormatter.format(toDate(value));

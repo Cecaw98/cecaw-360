@@ -1,3 +1,4 @@
+import type { PermissionAction, PermissionResource } from '@cecaw/shared';
 import {
   BarChart3,
   CalendarDays,
@@ -8,6 +9,7 @@ import {
   ListTodo,
   type LucideIcon,
   MapPin,
+  UserCheck,
   Users,
 } from 'lucide-react';
 
@@ -17,15 +19,42 @@ export interface NavItem {
   icon: LucideIcon;
   /** Étape du plan qui livre l'écran ; tant qu'il n'existe pas, le lien est désactivé. */
   availableAtStep: number;
+  /** Permission nécessaire pour afficher l'entrée (l'API revérifie toujours). */
+  requires?: { resource: PermissionResource; action: PermissionAction; scope?: 'AGENCY' };
 }
 
-export const CURRENT_STEP = 1;
+export const CURRENT_STEP = 2;
 
 export const NAVIGATION: NavItem[] = [
   { label: 'Accueil', href: '/dashboard', icon: LayoutDashboard, availableAtStep: 1 },
-  { label: 'Planning', href: '/planning', icon: CalendarDays, availableAtStep: 2 },
-  { label: 'Missions', href: '/missions', icon: ClipboardList, availableAtStep: 2 },
-  { label: 'Clients et prospects', href: '/clients', icon: Users, availableAtStep: 2 },
+  {
+    label: 'Planning',
+    href: '/planning',
+    icon: CalendarDays,
+    availableAtStep: 2,
+    requires: { resource: 'mission', action: 'read' },
+  },
+  {
+    label: 'Missions',
+    href: '/missions',
+    icon: ClipboardList,
+    availableAtStep: 2,
+    requires: { resource: 'mission', action: 'read' },
+  },
+  {
+    label: 'Agents',
+    href: '/agents',
+    icon: UserCheck,
+    availableAtStep: 2,
+    requires: { resource: 'mission', action: 'read', scope: 'AGENCY' },
+  },
+  {
+    label: 'Clients et prospects',
+    href: '/clients',
+    icon: Users,
+    availableAtStep: 2,
+    requires: { resource: 'client', action: 'read' },
+  },
   { label: 'Lieux', href: '/locations', icon: MapPin, availableAtStep: 3 },
   { label: 'Vérifications', href: '/verifications', icon: ClipboardCheck, availableAtStep: 4 },
   { label: 'Actions à suivre', href: '/actions', icon: ListTodo, availableAtStep: 4 },

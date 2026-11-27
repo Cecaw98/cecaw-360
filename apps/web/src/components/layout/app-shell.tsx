@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SESSION_KEY } from '@/features/auth/use-session';
 import { api } from '@/lib/api';
+import { can } from '@/lib/permissions';
 import { CURRENT_STEP, NAVIGATION } from './navigation';
 
 export function AppShell({ session, children }: { session: AuthSession; children: ReactNode }) {
@@ -40,9 +41,18 @@ export function AppShell({ session, children }: { session: AuthSession; children
             <span className="text-lg font-bold">{PRODUCT_NAME}</span>
           </div>
           <nav aria-label="Navigation principale" className="flex flex-col gap-0.5 p-3">
-            {NAVIGATION.map((item) => {
+            {NAVIGATION.filter(
+              (item) =>
+                !item.requires ||
+                can(
+                  user.permissions,
+                  item.requires.resource,
+                  item.requires.action,
+                  item.requires.scope,
+                ),
+            ).map((item) => {
               const available = item.availableAtStep <= CURRENT_STEP;
-              const active = pathname === item.href;
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
               const classes = cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm',

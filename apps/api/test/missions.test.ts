@@ -180,6 +180,22 @@ describe('Visibilité et accès interagences (T12)', () => {
     ).toBe(404);
   });
 
+  it('trie les missions sans date prévue en fin de liste', async () => {
+    await ctx.prisma.mission.create({
+      data: {
+        reference: `MIS-TEST-${randomUUID()}`,
+        missionTypeId: ids.RECOVERY_VISIT!,
+        title: 'Mission sans date',
+        agencyId: ids.AG01!,
+        targetType: 'CLIENT',
+        targetId: ids.client01!,
+        status: 'PLANNED',
+      },
+    });
+    const res = await get(ctx.app, sup01, '/api/v1/missions?pageSize=5');
+    expect(res.json().items[0].scheduledStartAt).not.toBeNull();
+  });
+
   it('un filtre d’agence étrangère ne renvoie aucune mission', async () => {
     const res = await get(ctx.app, sup01, `/api/v1/missions?agencyId=${ids.AG02}`);
     expect(res.json()).toMatchObject({ items: [], total: 0 });

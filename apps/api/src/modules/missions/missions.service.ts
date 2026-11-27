@@ -103,7 +103,12 @@ export class MissionsService {
     ];
     const { items, total } = await this.repo.list(
       { AND: filters },
-      [{ [field]: dir }, { reference: 'asc' }],
+      [
+        field === 'scheduledStartAt'
+          ? { scheduledStartAt: { sort: dir, nulls: 'last' } }
+          : { createdAt: dir },
+        { reference: 'asc' },
+      ],
       (query.page - 1) * query.pageSize,
       query.pageSize,
     );
