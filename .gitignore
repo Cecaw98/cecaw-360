@@ -1,0 +1,30 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Dépendances et artefacts
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+coverage/
+*.log
+
+# Stockage local des preuves (photos) — privé
+storage/
+
+# Tests
+playwright-report/
+test-results/
+
+# Éditeurs / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Paramètres Claude locaux
+.claude/settings.local.json

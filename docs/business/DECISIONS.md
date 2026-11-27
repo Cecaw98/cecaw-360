@@ -1,0 +1,175 @@
+# CECAW 360 — Registre des décisions
+
+Ce document complète `docs/CAHIER_DES_CHARGES.md` sur les points que celui-ci ne précise pas ou sur lesquels il est incohérent.
+En cas de contradiction, **une décision enregistrée ici prévaut** sur le cahier des charges pour le point concerné.
+Une décision n'est jamais réécrite : une décision modifiée est remplacée par une nouvelle entrée qui la cite.
+
+Les valeurs marquées **provisoires** sont des valeurs de démonstration, non homologuées par CECAW.
+
+| ID | Sujet | Statut | Date |
+|---|---|---|---|
+| D-001 | Base PostgreSQL native (pas de Docker) | Validée | 2026-11-27 |
+| D-002 | Cycle de vie des promesses de paiement | Validée | 2026-11-27 |
+| D-003 | Transitions des missions | Validée | 2026-11-27 |
+| D-004 | Statuts du rapport (trois dimensions séparées) | Validée | 2026-11-27 |
+| D-005 | Seuils et règles de K01, K02 et K10 | Validée (valeurs provisoires) | 2026-11-27 |
+| D-006 | Portefeuille unique de 120 débiteurs | Validée | 2026-11-27 |
+| D-007 | Date d'ancrage de la démonstration | Validée | 2026-11-27 |
+| D-008 | Authentification par cookies httpOnly | Validée | 2026-11-27 |
+| D-009 | Stockage des preuves | Validée | 2026-11-27 |
+| D-010 | Détection des missions redondantes | Validée | 2026-11-27 |
+| D-011 | Échéance du 17 décembre maintenue | Validée | 2026-11-27 |
+| D-012 | Données fictives sur 6 mois, seed incrémental | Validée | 2026-11-27 |
+
+---
+
+## D-001 — Base PostgreSQL native
+
+- **Contexte :** Docker n'est pas disponible sur le poste de développement. Le cahier des charges prévoit PostgreSQL via Docker.
+- **Décision :** PostgreSQL 19 installé en natif sous Windows (service `postgresql-x64-19`, port 5432).
+  - Le superutilisateur `postgres` sert uniquement aux scripts d'administration : création des bases et du rôle applicatif.
+  - L'API se connecte avec un rôle dédié non superutilisateur, `cecaw_app`.
+  - Base de démonstration : `cecaw360_demo`.
+- **Conséquences :**
+  - Un `docker-compose.yml` reste fourni pour les autres postes et le déploiement, mais il n'est pas requis localement.
+  - La compatibilité de Prisma avec PostgreSQL 19 est à vérifier à la première migration.
+  - Recommandation : limiter `listen_addresses` à `localhost` sur le poste de développement.
+
+## D-002 — Cycle de vie des promesses de paiement
+
+Complète les sections 3.11 et 4.23.
+
+| Statut | Établi par | Condition |
+|---|---|---|
+| `RECORDED` | Calcul (lecture) | Promesse saisie, date promise à plus de `PROMISE_DUE_SOON_DAYS` jours |
+| `DUE` | Calcul (lecture) | Date promise dans les `PROMISE_DUE_SOON_DAYS` jours (défaut **3**, provisoire) |
+| `PENDING_VERIFICATION` | Calcul (lecture) | Date promise dépassée, aucun résultat de vérification. Affiché **« À VÉRIFIER »** |
+| `HONORED` / `PARTIALLY_HONORED` / `NOT_HONORED` | Vérification enregistrée | Voir ci-dessous |
+| `DISPUTED` | Vérification enregistrée | Contestation déclarée |
+
+- Les trois premiers statuts sont **déduits des dates à la lecture**, sans tâche planifiée. Seuls les résultats de vérification sont stockés.
+- Une **vérification manuelle** est autorisée pour le MVP, à quatre conditions :
+  - elle est faite par un profil `RECOUVREMENT` ou `CONTROLE_AUDIT` ;
+  - ce profil est **différent de l'agent** qui a enregistré la promesse ;
+  - la **source** est obligatoire (`verificationSource`, par exemple une référence de relevé) ;
+  - le montant vérifié (`verifiedPaymentAmount`, Decimal) et la date sont renseignés, et l'opération est journalisée dans `AuditEvent`.
+- Le rapprochement automatique n'est **pas implémenté** : il dépend d'un import de paiements de référence et d'une règle de rapprochement homologuée.
+- La déclaration d'un agent ne fixe **jamais** à elle seule un statut `HONORED`, `PARTIALLY_HONORED` ou `NOT_HONORED`.
+- **K09** ne prend en compte que les promesses échues ayant un résultat de vérification. S'il n'y en a aucune : « DONNÉES NON DISPONIBLES ».
+
+## D-003 — Transitions des missions
+
+Complète la section 4.4. Source unique de vérité : `packages/shared/src/workflows/`.
+
+```
+DRAFT            → PLANNED, CANCELLED
+PLANNED          → ASSIGNED, POSTPONED, CANCELLED
+DECLARED         → IN_PROGRESS (si le type et le profil l'autorisent sans validation), ASSIGNED, CANCELLED
+ASSIGNED         → ACCEPTED, IN_PROGRESS, ASSIGNED (réaffectation), POSTPONED, CANCELLED
+ACCEPTED         → IN_PROGRESS, ASSIGNED (réaffectation), POSTPONED, CANCELLED
+IN_PROGRESS      → REPORT_SUBMITTED
+REPORT_SUBMITTED → CLOSED
+POSTPONED        → PLANNED, ASSIGNED (avec nouvelle date), CANCELLED
+CLOSED, CANCELLED : statuts finaux
+```
+
+- `ACCEPTED` est facultatif : démarrer une mission vaut acceptation.
+- Une mission `IN_PROGRESS` ne peut plus être annulée. Une visite qui échoue donne un rapport dont le résultat est « non réalisée ».
+- **« En retard » n'est pas un statut.** Il est calculé : fin prévue dépassée, statut antérieur à `REPORT_SUBMITTED`.
+- Un **motif est obligatoire** pour `POSTPONED`, `CANCELLED` et toute réaffectation.
+- Chaque réaffectation crée une ligne `MissionAssignment` et révoque la précédente (`revokedAt`). Rien n'est supprimé.
+
+## D-004 — Statuts du rapport
+
+Complète les sections 3.8 et 4.12. Trois dimensions **indépendantes** :
+
+1. **Statut du rapport** : `DRAFT` → `SUBMITTED` (figé). Un addendum ne change pas ce statut.
+2. **Cohérence GPS et temporelle** : `ON_SITE_COHERENT`, `OFF_SITE_REVIEW`, `LATE_REPORT`, `GPS_UNAVAILABLE`, `GPS_INACCURATE`, `REFERENCE_UNVERIFIED`, `REQUIRES_REVIEW`, chacun accompagné de son explication. Aucune qualification de fraude.
+3. **Revue hiérarchique** (`verificationStatus`) : `NOT_REVIEWED`, `REVIEWED`, `COUNTER_VERIFIED`, `REQUIRES_REVIEW`.
+
+## D-005 — Seuils et règles de K01, K02 et K10
+
+Toutes les valeurs ci-dessous sont **provisoires, non homologuées**, configurables et affichées comme telles.
+
+| Paramètre | Valeur provisoire | Usage |
+|---|---|---|
+| `MAX_REPORT_DELAY_MINUTES` | **60** | K10 et statut `LATE_REPORT` : délai fin de visite (`checkOutAtDevice`) → saisie (`recordedAtDevice`) |
+| `REPORT_SUBMISSION_DEADLINE_MINUTES` | **1440** (24 h) | K02 : délai fin de visite → réception serveur (`submittedAtServer`) |
+| `PROMISE_DUE_SOON_DAYS` | **3** | D-002 |
+| `DUPLICATE_WINDOW_DAYS` | **3** | D-010 |
+
+- **K01 :**
+  - dénominateur = missions dont la date prévue tombe dans la période, hors `DRAFT` et hors `CANCELLED` ;
+  - une mission reportée compte à sa nouvelle date ;
+  - numérateur = missions `CLOSED` de ce dénominateur.
+- **K02 :**
+  - rapports attendus = missions éligibles dont la fin de visite, ou à défaut la fin prévue, tombe dans la période ;
+  - un rapport attendu mais jamais reçu compte comme **hors délai**.
+- `MAX_GPS_DISTANCE_METERS` et `MAX_GPS_ACCURACY_METERS` restent à fixer à l'étape 3, comme valeurs provisoires.
+
+## D-006 — Portefeuille unique de 120 débiteurs
+
+- **Contexte :** la section 6.3 prévoit 60 débiteurs pour 100 crédits, et la section 6.6 prévoit 120 débiteurs éligibles. Mélanger les deux fausserait le tableau de bord Direction. Et 120 débiteurs, dont certains ont plusieurs crédits, ne tiennent pas dans 100 crédits.
+- **Décision (option A) :** un **seul portefeuille de démonstration** :
+  - **120 débiteurs distincts** en impayé sur **un seul snapshot** ;
+  - environ **140 crédits** ;
+  - **75** débiteurs distincts avec action, dont **48** avec contact effectif et 27 avec tentative seulement ;
+  - **45** débiteurs sans action.
+- **Résultats attendus** : 62,5 % / 40 % / 45, directement sur les tableaux de bord Direction et Recouvrement. Ils sont calculés depuis la base et ne figurent que dans les tests et dans `README_DEMO.md`.
+- Le seed inclut volontairement des débiteurs à plusieurs crédits et plusieurs visites chez un même débiteur, pour prouver l'absence de double comptage.
+- **Écart avec la section 6.3 :** 120 débiteurs au lieu de 60, environ 140 crédits au lieu de 100. Les autres volumes de la section 6.3 sont inchangés.
+
+## D-007 — Date d'ancrage de la démonstration
+
+- `DEMO_ANCHOR_DATE` : si elle n'est pas renseignée, c'est **la date du jour** qui sert de référence (développement). Pour les répétitions et le jour J, on la fixe à `2026-12-17`.
+- Toutes les dates du seed sont calculées par rapport à cette ancre. On retrouve donc « aujourd'hui », « en retard » et « échue » à chaque réinitialisation.
+
+## D-008 — Authentification
+
+- Le jeton d'accès (JWT) dure **15 min** et le jeton de renouvellement **12 h**, une journée terrain. Le jeton de renouvellement est hashé en base et révocable (`RefreshSession`).
+- Les deux sont stockés en **cookies `httpOnly`**, `SameSite=Strict`, `Secure` hors localhost. Rien n'est stocké dans localStorage ou IndexedDB.
+- Protection CSRF par jeton envoyé dans un en-tête (double soumission) sur les requêtes qui modifient des données.
+- **Conséquence :** un agent hors connexion pendant plus de 12 h doit se reconnecter avant de synchroniser. Ses brouillons et sa file d'attente sont conservés sur le terminal.
+
+## D-009 — Stockage des preuves
+
+- Fichiers rangés dans `storage/evidence/`, un dossier privé, hors de tout dossier public et exclu de Git. La base ne conserve que les références.
+- La lecture passe par un endpoint authentifié qui vérifie permission et périmètre d'agence. Aucune URL publique permanente.
+- Limite de **5 Mo** par fichier, après compression côté mobile. Formats acceptés : `image/jpeg`, `image/png`, `image/webp`, contrôlés côté serveur. Empreinte SHA-256 enregistrée.
+- Durée de conservation : paramètre configurable, à homologuer par CECAW.
+
+## D-010 — Détection des missions redondantes (F-005)
+
+- Une alerte est levée si une autre mission non annulée vise **la même cible** à moins de `DUPLICATE_WINDOW_DAYS` jours (3 par défaut).
+- L'alerte est **non bloquante**. Le créateur peut confirmer en saisissant une justification, qui est enregistrée.
+
+## D-011 — Échéance du 17 décembre maintenue
+
+- **Décision :** la date de démonstration du 17 décembre 2026 est maintenue, sans réduction formelle du périmètre MVP.
+- **Mise en œuvre :**
+  - À l'intérieur de chaque étape, les tâches qui servent les scénarios de démonstration (section 6.9) sont faites en premier.
+  - Les fonctionnalités hors scénario sont faites en fin d'étape : F-005 doublons, F-021 recherche transversale, F-024 imports, tournées, exports secondaires.
+  - Tout retard qui menace un scénario est signalé dès qu'il apparaît, dans le compte rendu d'étape.
+- **Calendrier cible :**
+
+| Étape | Fin visée |
+|---|---|
+| 1 — Socle, base, authentification | 30/11 |
+| 2 — Planification | 03/12 |
+| 3 — Exécution mobile et rapports | 08/12 |
+| 4 — Vérification, actions, KPI | 12/12 |
+| 5 — Seed, tests, recette, livraison | 15/12 |
+| Répétitions et correctifs | 16/12 |
+
+## D-012 — Données fictives sur 6 mois, seed incrémental
+
+- **Contexte :** les volumes minimaux de la section 6 (120 missions) ne permettent ni d'apercevoir les fonctionnalités en cours de développement, ni de visualiser des tendances KPI.
+- **Décision :**
+  - **Seed incrémental :** chaque étape enrichit le seed avec les données de ses fonctionnalités (étape 1 : référentiels, comptes, clients, prospects, lieux ; étape 2 : missions ; étape 3 : visites et rapports ; étape 4 : contre-vérifications, actions, promesses, snapshots ; étape 5 : consolidation et `demo:check`).
+  - **Historique de 6 mois**, calculé à partir de `DEMO_ANCHOR_DATE` (D-007).
+  - **Volumes :** environ 3 missions par agent et par jour ouvré, soit 4 000 à 5 000 missions ; environ 600 clients, 250 prospects, 500 lieux. Les volumes de référentiels de la section 6.2 sont inchangés.
+  - **Snapshots débiteurs mensuels** (6 arrêtés). Le dernier respecte exactement D-006.
+  - **Variations réalistes** entre agences et agents, et cas limites présents (sans GPS, hors lieu, tardifs, divergences, actions échues, promesses dans tous les statuts, agence sans snapshot).
+  - **Reproductible :** graine fixe ; profil réduit `SEED_PROFILE=small` pour les tests.
+- **Limite assumée :** aucune tendance « avant / après » suggérant un effet mesuré de l'application. Le bandeau « DÉMONSTRATION — DONNÉES FICTIVES » est visible sur les tableaux de bord et les exports.
+- **Écart avec la section 6 :** volumes supérieurs aux minimums ; les minimums restent couverts.
