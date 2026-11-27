@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 
 /**
@@ -16,6 +16,15 @@ export function LogoSlot({
   inverted?: boolean;
 }) {
   const [missing, setMissing] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+
+  // Avec un rendu serveur, l'image peut échouer avant que React n'attache onError :
+  // on vérifie donc son état au montage.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth === 0) setMissing(true);
+  }, []);
+
   if (missing) {
     return (
       <div
@@ -30,5 +39,7 @@ export function LogoSlot({
       </div>
     );
   }
-  return <img src={src} alt="CECAW FINANCE S.A." className={className} onError={() => setMissing(true)} />;
+  return (
+    <img ref={ref} src={src} alt="CECAW FINANCE S.A." className={className} onError={() => setMissing(true)} />
+  );
 }

@@ -35,3 +35,7 @@ Thumbs.db
 # Fichiers générés par Next.js / TypeScript
 next-env.d.ts
 *.tsbuildinfo
+
+# Rapports Playwright
+tests/e2e/playwright-report/
+tests/e2e/test-results/

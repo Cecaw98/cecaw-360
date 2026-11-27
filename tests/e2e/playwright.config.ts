@@ -1,0 +1,60 @@
+// Tests E2E : l'API est démarrée sur la base de TEST (cecaw360_test), jamais sur la base DEMO.
+// Les applications web (3000) et mobile (3001) sont servies en mode développement.
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+const root = resolve(import.meta.dirname, '../..');
+if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
+
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+if (!testDatabaseUrl) throw new Error('TEST_DATABASE_URL manquant (voir .env.example).');
+
+export default defineConfig({
+  testDir: './specs',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  globalSetup: './global-setup.ts',
+  use: {
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    locale: 'fr-FR',
+    timezoneId: 'Africa/Douala',
+  },
+  projects: [
+    { name: 'web', testMatch: /web\..*\.spec\.ts/, use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3000' } },
+    {
+      name: 'mobile',
+      testMatch: /mobile\..*\.spec\.ts/,
+      // Smartphone Android modeste (petite résolution).
+      use: { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 }, baseURL: 'http://localhost:3001' },
+    },
+  ],
+  webServer: [
+    {
+      command: 'pnpm --filter @cecaw/api exec tsx src/server.ts',
+      cwd: root,
+      url: 'http://localhost:4000/api/v1/health',
+      env: { DATABASE_URL: testDatabaseUrl, LOG_LEVEL: 'warn' },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: 'pnpm --filter @cecaw/web dev',
+      cwd: root,
+      url: 'http://localhost:3000/login',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      // Version construite servie en prévisualisation : manifeste et service worker réels.
+      command: 'pnpm --filter @cecaw/mobile build && pnpm --filter @cecaw/mobile preview',
+      cwd: root,
+      url: 'http://localhost:3001/login',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
+});

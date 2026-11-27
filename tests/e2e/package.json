@@ -1,0 +1,17 @@
+{
+  "name": "@cecaw/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tests de bout en bout (Playwright) de CECAW 360 : web, PWA mobile et API.",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@cecaw/database": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3"
+  }
+}
