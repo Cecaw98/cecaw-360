@@ -1,0 +1,31 @@
+{
+  "name": "cecaw-360",
+  "private": true,
+  "type": "module",
+  "description": "CECAW 360 — Module 01 : suivi et pilotage des activités terrain (CECAW FINANCE S.A.)",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @cecaw/e2e test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:setup": "pnpm --filter @cecaw/database db:setup",
+    "db:generate": "pnpm --filter @cecaw/database db:generate",
+    "db:migrate": "pnpm --filter @cecaw/database db:migrate",
+    "db:seed": "pnpm --filter @cecaw/database db:seed",
+    "db:reset:demo": "pnpm --filter @cecaw/database db:reset:demo",
+    "demo:check": "pnpm --filter @cecaw/database demo:check"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3"
+  }
+}
