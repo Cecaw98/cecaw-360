@@ -31,3 +31,7 @@ Thumbs.db
 
 # Client Prisma généré (prisma generate, lancé à l installation)
 **/src/generated/
+
+# Fichiers générés par Next.js / TypeScript
+next-env.d.ts
+*.tsbuildinfo
