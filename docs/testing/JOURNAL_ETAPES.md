@@ -88,3 +88,82 @@ Entrées ajoutées à la fin de chaque étape. Les entrées précédentes ne son
 - E2E : API sur la base de test ; PWA testée sur sa version construite (manifeste et service worker réels).
 
 **Prochaine étape** : étape 2 (planification) : types de mission, cycle de vie, CRUD autorisé, affectations et réaffectations, missions spontanées, reports et annulations, doublons, calendrier web, missions du jour sur mobile, environ 4 000 à 5 000 missions fictives sur 6 mois dans le seed, et T01/T12 sur les missions. Calendrier : étape 1 close trois jours avant l'échéance du 30/11 ; aucun scénario du 17/12 n'est menacé à ce stade.
+
+---
+
+## Compte rendu — Étape 2 : Module planification
+
+**Date** : 27/11/2026 (objectif calendrier D-011 : 03/12). **Commits** : `d9f2407` → clôture de l'étape.
+
+**Fichiers créés / modifiés** :
+
+- `packages/shared` : `catalog/mission-types.ts`, `schemas/missions.ts`, `workflows/duplicates.ts`, `utils/dates.ts` (conversions Douala) + tests.
+- `packages/database` : migration `mission_reference_sequence`, `prisma/seed/missions.ts`, `scripts/demo-check.ts` (contrôles des missions).
+- `apps/api` : modules `missions` (repository, service, policy, controller, routes), `clients` (clients et prospects en lecture), `idempotency`, `lib/thresholds.ts` ; `test/missions.test.ts`.
+- `apps/web` : `/planning`, `/missions`, `/missions/new`, `/missions/[id]`, `/agents`, `/clients`, `/clients/[id]`, `/prospects` ; composants (badge, sélecteurs, boîte de confirmation, pagination, états) ; menu filtré par permissions.
+- `apps/mobile` : `/today`, `/missions`, `/missions/:id`, barre de navigation basse.
+- `tests/e2e/specs/cross.t01-mission.spec.ts`.
+- Docs : décisions D-013 (missions spontanées) et D-014 (clôture), matrice, recette, ce journal.
+
+**Modules réalisés** :
+
+- Catalogue des 7 types de mission ; cycle de vie D-003 appliqué côté API, avec des mises à jour conditionnées au statut lu (409 en cas de conflit).
+- Création planifiée ou spontanée. Contrôles : cible dans l'agence, zone, lieu, agent affectable (actif, habilité, périmètre). Clé d'idempotence obligatoire.
+- Affectation, réaffectation motivée (historique complet), acceptation, report motivé avec date facultative, reprogrammation, annulation motivée, modification avant démarrage. Chaque action est auditée.
+- Alerte de doublon non bloquante avec justification (D-010).
+- Calendrier : compteurs exclusifs par jour à Douala. Charge par agent.
+- Seed : 4 815 missions sur 6 mois, 4 951 affectations, 23 152 changements de statut, 170 sorties spontanées, réaffectations, reports, annulations, retards et doublons volontaires.
+
+**Commandes exécutées** (racine du monorepo, résultats observés) :
+
+| Commande                                | Résultat                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile`        | OK                                                                               |
+| `pnpm lint` / `pnpm typecheck`          | 6/6 tâches OK                                                                    |
+| `pnpm test`                             | 3/3 tâches OK — shared 27, database 23, api 60                                   |
+| `pnpm build`                            | 4/4 tâches OK                                                                    |
+| `pnpm db:migrate` (DEMO et `-- --test`) | migration `mission_reference_sequence` appliquée, puis « No pending migrations » |
+| `pnpm db:seed` (DEMO, profil full)      | 4 815 missions en 8 s                                                            |
+| `pnpm test:e2e`                         | 8/8 (web 3, mobile 3, transverse 2)                                              |
+| `pnpm demo:check`                       | 39/39 contrôles satisfaits                                                       |
+
+**Résultats des tests** : 118 passés / 0 échoué / 0 ignoré (110 Vitest + 8 Playwright).
+
+**Critères d'acceptation** (§7, étape 2, et §4.5) :
+
+| Critère                                            | État | Preuve                                                                                         |
+| -------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| Mission créée                                      | ✅   | `missions.test.ts` (création), E2E T01                                                         |
+| Mission affectée                                   | ✅   | `missions.test.ts`, E2E T01                                                                    |
+| Mission visible par l'agent                        | ✅   | E2E T01 (PWA 360 × 740), liste OWN testée                                                      |
+| Mission reprogrammée                               | ✅   | `missions.test.ts` (report avec nouvelle date, puis reprogrammation)                           |
+| Historique conservé                                | ✅   | `missions.test.ts` (deux affectations, motif, dates précédente et nouvelle)                    |
+| Statuts cohérents                                  | ✅   | `mission.test.ts` (transitions), 409 sur transition illégale, `demo:check`                     |
+| Permissions testées                                | ✅   | `missions.test.ts` : 404 interagences et non affecté, 403 agent, profil sans mission spontanée |
+| Mission annulée reste consultable (§4.5)           | ✅   | `missions.test.ts`                                                                             |
+| Planning affiche correctement les compteurs (§4.5) | ✅   | cohérence calendrier/liste testée, E2E planning                                                |
+| Missions spontanées suivent les permissions (§4.5) | ✅   | `missions.test.ts` (D-013)                                                                     |
+
+**Garde-fous métier** :
+
+- Conformes : périmètre vérifié objet par objet, y compris la cible, la zone, le lieu et l'agent affecté ; « en retard » calculé, jamais stocké ; motifs obligatoires ; historique en ajout seul ; audit des actions sensibles (§5.5) ; idempotence des créations ; dates saisies converties depuis Douala et stockées en UTC ; aucun KPI affiché.
+- Non conformes restants : aucun pour cette étape.
+
+**Anomalies restantes** :
+
+1. **Tournées (`Tour`/`TourStop`) non livrées.** Elles étaient prévues « si le temps le permet » (D-011) ; aucun scénario du 17/12 n'en dépend. Reportées en fin d'étape 4.
+2. **Le seed ne contient aucune mission `IN_PROGRESS`** : une mission démarrée suppose une visite avec position GPS, livrée à l'étape 3. Les missions passées réalisées n'ont pas encore de rapport (prévu, D-012).
+3. **La base DEMO contient toujours les 912 lieux** de la première version du seed (anomalie 1 de l'étape 1). Correction : `pnpm db:reset:demo` puis `pnpm db:seed`.
+4. **La base de test accumule les données** des exécutions successives (les missions créées par les tests ne sont pas purgées). Il n'y a pas d'impact sur les résultats, mais les listes de test grossissent. Une purge de la base `_test` est à prévoir avant l'étape 5.
+5. **Dossier parasite `C:\c\Users\…` à supprimer sur le poste.** Il a été créé par erreur lors d'une capture d'écran (chemin interprété depuis Git Bash). Il ne contient plus aucun fichier ; sa suppression a été bloquée par une protection et reste à faire manuellement.
+
+**Décisions techniques** :
+
+- D-013 et D-014 consignées.
+- Le calendrier est catégorisé en TypeScript avec les fonctions partagées (`calendarCategory`, `isMissionLate`), et non en SQL, pour ne pas dupliquer la règle (règle 14). La période est bornée à 62 jours.
+- Références : séquence PostgreSQL à partir de 500 000. Les numéros inférieurs sont réservés au seed déterministe.
+- Idempotence : verrou consultatif sur (utilisateur, clé), et enregistrement de la clé dans la transaction de la création.
+- Seed des missions non régénéré s'il existe déjà : changer `DEMO_ANCHOR_DATE` exige une réinitialisation.
+- Le menu web est filtré par permissions pour l'affichage seulement ; l'API reste la seule protection.
+
+**Prochaine étape** : étape 3 (exécution mobile et comptes rendus) : visites avec check-in et check-out GPS ponctuels, formulaires versionnés (§4.9), brouillons et file de synchronisation hors connexion (Dexie, Idempotency-Key, états LOCAL_SAVED → SYNCED/CONFLICT), photos en stockage privé, soumission figée, addenda, PDF, statuts GPS et temporels ; seed des visites et rapports des missions réalisées ; saisie de prospect sur le terrain (scénario 1). Calendrier : étape 2 close six jours avant l'échéance du 03/12 ; aucun scénario du 17/12 n'est menacé.

@@ -41,8 +41,11 @@ qui ne correspond à aucun abonné réel.
   l'inventaire officiel de CECAW), 2 zones par agence.
 - Environ 600 clients (extractions de démonstration `CB-DEMO-…` / `AX-DEMO-…`), 250 prospects,
   environ 500 lieux, sur un historique de 6 mois calculé à partir de `DEMO_ANCHOR_DATE`.
-- Les missions, rapports, contre-vérifications, actions, promesses et snapshots de débiteurs sont
-  ajoutés aux étapes 2 à 4.
+- **Missions (étape 2)** : environ 4 800 missions sur 6 mois et 2 semaines de planification, tous statuts,
+  avec réaffectations, reports et annulations motivés, sorties spontanées, retards et quelques doublons
+  volontaires (alerte de coordination). Changer `DEMO_ANCHOR_DATE` exige `pnpm db:reset:demo` avant le seed.
+- Les visites et rapports (étape 3), contre-vérifications, actions, promesses et snapshots de débiteurs
+  (étape 4) sont ajoutés ensuite.
 
 ### Chiffres attendus du jeu de recouvrement (étape 4, D-006)
 
