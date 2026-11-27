@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Schéma Prisma/PostgreSQL, migrations, scripts d'administration et seed de démonstration de CECAW 360.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./password": "./src/password.ts",
+    "./seed": "./prisma/seed/run.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",
