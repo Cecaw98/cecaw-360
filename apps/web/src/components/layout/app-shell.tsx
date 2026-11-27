@@ -1,0 +1,93 @@
+'use client';
+
+import { PRODUCT_NAME, ROLE_LABELS, type AuthSession } from '@cecaw/shared';
+import { DemoBanner, LogoSlot, cn } from '@cecaw/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { SESSION_KEY } from '@/features/auth/use-session';
+import { api } from '@/lib/api';
+import { CURRENT_STEP, NAVIGATION } from './navigation';
+
+export function AppShell({ session, children }: { session: AuthSession; children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [leaving, setLeaving] = useState(false);
+  const { user } = session;
+
+  async function logout() {
+    setLeaving(true);
+    try {
+      await api.logout();
+    } catch {
+      // La session est de toute façon abandonnée côté client ; le serveur l'expire seul.
+    }
+    queryClient.setQueryData(SESSION_KEY, null);
+    router.replace('/login');
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <DemoBanner mode={session.appMode} />
+      <div className="flex flex-1">
+        <aside className="bg-cecaw-blue-900 hidden w-64 shrink-0 flex-col text-white md:flex">
+          <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+            <LogoSlot inverted className="h-9 w-16" />
+            <span className="text-lg font-bold">{PRODUCT_NAME}</span>
+          </div>
+          <nav aria-label="Navigation principale" className="flex flex-col gap-0.5 p-3">
+            {NAVIGATION.map((item) => {
+              const available = item.availableAtStep <= CURRENT_STEP;
+              const active = pathname === item.href;
+              const Icon = item.icon;
+              const classes = cn(
+                'flex items-center gap-3 rounded-md px-3 py-2 text-sm',
+                active && 'bg-white/10 font-semibold',
+                available ? 'hover:bg-white/10' : 'cursor-not-allowed text-white/45',
+              );
+              return available ? (
+                <Link key={item.href} href={item.href} className={classes} aria-current={active ? 'page' : undefined}>
+                  <Icon className="size-4" aria-hidden />
+                  {item.label}
+                </Link>
+              ) : (
+                <span key={item.href} className={classes} title={`Disponible à l'étape ${item.availableAtStep}`}>
+                  <Icon className="size-4" aria-hidden />
+                  {item.label}
+                  <span className="ml-auto text-[10px] uppercase">Étape {item.availableAtStep}</span>
+                </span>
+              );
+            })}
+          </nav>
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="border-cecaw-gray-300 flex h-14 items-center justify-between border-b bg-white px-4 md:px-6">
+            <span className="text-cecaw-blue-900 font-semibold md:hidden">{PRODUCT_NAME}</span>
+            <span className="text-cecaw-gray-700 hidden text-sm md:block">
+              {user.agency ? user.agency.name : 'Périmètre transverse'}
+            </span>
+            <div className="flex items-center gap-3">
+              <div className="text-right text-sm leading-tight">
+                <div className="font-semibold">
+                  {user.firstName} {user.lastName}
+                </div>
+                <div className="text-cecaw-gray-700 text-xs">
+                  {user.roles.map((r) => ROLE_LABELS[r]).join(', ')} · {user.employeeCode}
+                </div>
+              </div>
+              <Button variant="secondary" size="sm" onClick={logout} disabled={leaving}>
+                <LogOut className="size-4" aria-hidden />
+                <span className="hidden sm:inline">Se déconnecter</span>
+              </Button>
+            </div>
+          </header>
+          <main className="flex-1 p-4 md:p-6">{children}</main>
+        </div>
+      </div>
+    </div>
+  );
+}

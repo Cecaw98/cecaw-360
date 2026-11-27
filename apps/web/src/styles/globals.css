@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@cecaw/ui/styles/tokens.css';
+
+/* Les composants partagés sont dans packages/ui : Tailwind doit aussi les analyser. */
+@source '../../../../packages/ui/src';

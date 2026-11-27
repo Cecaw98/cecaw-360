@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLE_CODES } from '../enums/index.js';
+import { ROLE_CODES } from '../enums/index';
 
 export const loginRequestSchema = z.object({
   identifier: z

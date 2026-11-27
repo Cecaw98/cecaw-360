@@ -1,6 +1,6 @@
 // Cycle de vie des missions — source unique de vérité (§4.4, décision D-003).
 // L'API refuse toute transition absente de cette table (HTTP 409).
-import type { MissionStatus } from '../enums/index.js';
+import type { MissionStatus } from '../enums/index';
 
 export const MISSION_TRANSITION_ACTIONS = [
   'plan',

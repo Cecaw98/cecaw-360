@@ -1,0 +1,43 @@
+/*
+ * CECAW 360 — jetons de design institutionnels (cahier des charges §2.7).
+ * PALETTE DE TRAVAIL PROVISOIRE : ces valeurs ne sont pas les références officielles de
+ * CECAW FINANCE S.A. ; elles seront remplacées par la charte fournie par CECAW.
+ * Usage principal : bleu institutionnel et jaune ; le magenta est réservé aux accents.
+ */
+@theme {
+  --color-cecaw-blue-900: #102b70;
+  --color-cecaw-blue-700: #2453a6;
+  --color-cecaw-blue-50: #eef3fb;
+  --color-cecaw-yellow: #f2d500;
+  --color-cecaw-yellow-50: #fffbe0;
+  --color-cecaw-magenta: #d51c83;
+  --color-cecaw-white: #ffffff;
+  --color-cecaw-gray-100: #f3f5f8;
+  --color-cecaw-gray-300: #d5dae3;
+  --color-cecaw-gray-500: #7a8494;
+  --color-cecaw-gray-700: #485467;
+  --color-cecaw-gray-900: #1d2430;
+
+  /* Couleurs d'état (badges, alertes) — contrastes conformes WCAG AA sur fond blanc */
+  --color-status-success: #1e7a46;
+  --color-status-warning: #9a6700;
+  --color-status-danger: #b42318;
+  --color-status-info: #2453a6;
+
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --radius-card: 0.5rem;
+}
+
+@layer base {
+  html {
+    color: var(--color-cecaw-gray-900);
+    background-color: var(--color-cecaw-gray-100);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-cecaw-yellow);
+    outline-offset: 2px;
+  }
+}

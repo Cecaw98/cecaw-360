@@ -1,5 +1,5 @@
 // Dates : stockage UTC, affichage Africa/Douala (règle 10).
-import { DISPLAY_LOCALE, DISPLAY_TIME_ZONE } from '../constants/index.js';
+import { DISPLAY_LOCALE, DISPLAY_TIME_ZONE } from '../constants/index';
 
 const dateTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   timeZone: DISPLAY_TIME_ZONE,

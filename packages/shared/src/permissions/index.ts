@@ -6,7 +6,7 @@
 //   OWN signifie : les objets affectés à l'utilisateur ou créés par lui, DANS son périmètre d'agence.
 // - La portée GLOBAL n'existe que pour les référentiels de configuration non rattachés
 //   à une agence (formulaires, types de mission, seuils, rôles).
-import type { RoleCode } from '../enums/index.js';
+import type { RoleCode } from '../enums/index';
 
 export const PERMISSION_SCOPES = ['OWN', 'AGENCY', 'GLOBAL'] as const;
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];

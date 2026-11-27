@@ -1,0 +1,30 @@
+{
+  "name": "@cecaw/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jetons de design institutionnels et composants React communs (web et mobile) de CECAW 360.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/tokens.css": "./src/styles/tokens.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "dependencies": {
+    "@cecaw/shared": "workspace:*",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.1"
+  },
+  "devDependencies": {
+    "@cecaw/config": "workspace:*",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.15.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3"
+  }
+}

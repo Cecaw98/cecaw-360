@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MISSION_STATUSES } from '../enums/index.js';
+import { MISSION_STATUSES } from '../enums/index';
 import {
   MISSION_TRANSITIONS,
   TERMINAL_MISSION_STATUSES,
   allowedMissionActions,
   checkMissionTransition,
   isMissionLate,
-} from './mission.js';
+} from './mission';
 
 describe('Cycle de vie des missions (D-003)', () => {
   it('ne référence que des statuts connus', () => {

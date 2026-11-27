@@ -1,0 +1,34 @@
+import {
+  BarChart3,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  HandCoins,
+  LayoutDashboard,
+  ListTodo,
+  type LucideIcon,
+  MapPin,
+  Users,
+} from 'lucide-react';
+
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Étape du plan qui livre l'écran ; tant qu'il n'existe pas, le lien est désactivé. */
+  availableAtStep: number;
+}
+
+export const CURRENT_STEP = 1;
+
+export const NAVIGATION: NavItem[] = [
+  { label: 'Accueil', href: '/dashboard', icon: LayoutDashboard, availableAtStep: 1 },
+  { label: 'Planning', href: '/planning', icon: CalendarDays, availableAtStep: 2 },
+  { label: 'Missions', href: '/missions', icon: ClipboardList, availableAtStep: 2 },
+  { label: 'Clients et prospects', href: '/clients', icon: Users, availableAtStep: 2 },
+  { label: 'Lieux', href: '/locations', icon: MapPin, availableAtStep: 3 },
+  { label: 'Vérifications', href: '/verifications', icon: ClipboardCheck, availableAtStep: 4 },
+  { label: 'Actions à suivre', href: '/actions', icon: ListTodo, availableAtStep: 4 },
+  { label: 'Recouvrement', href: '/recovery', icon: HandCoins, availableAtStep: 4 },
+  { label: 'Indicateurs', href: '/dashboard/missions', icon: BarChart3, availableAtStep: 4 },
+];

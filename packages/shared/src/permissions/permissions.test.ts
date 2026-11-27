@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROLE_CODES } from '../enums/index.js';
+import { ROLE_CODES } from '../enums/index';
 import {
   GLOBAL_RESOURCES,
   PERMISSION_ACTIONS,
@@ -8,7 +8,7 @@ import {
   grantedScope,
   isAgencyResource,
   parsePermission,
-} from './index.js';
+} from './index';
 
 describe('Matrice des permissions (§5.2)', () => {
   it('définit des permissions pour chaque profil', () => {
