@@ -20,6 +20,12 @@ import { z } from 'zod';
 import type { AppConfig } from './config/env.js';
 import { AppError } from './lib/errors.js';
 import { AuditService } from './modules/audit/audit.service.js';
+import { clientsRoutes } from './modules/clients/clients.routes.js';
+import { ClientsService } from './modules/clients/clients.service.js';
+import { IdempotencyService } from './modules/idempotency/idempotency.service.js';
+import { MissionsRepository } from './modules/missions/missions.repository.js';
+import { missionsRoutes } from './modules/missions/missions.routes.js';
+import { MissionsService } from './modules/missions/missions.service.js';
 import { AuthRepository } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -163,6 +169,11 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       await api.register(organizationsRoutes, {
         service: new OrganizationsService(new OrganizationsRepository(prisma)),
       });
+      await api.register(missionsRoutes, {
+        service: new MissionsService(new MissionsRepository(prisma), audit),
+        idempotency: new IdempotencyService(prisma),
+      });
+      await api.register(clientsRoutes, { service: new ClientsService(prisma) });
     },
     { prefix: API_PREFIX },
   );

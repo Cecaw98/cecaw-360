@@ -26,6 +26,18 @@ export function formatDateTimeDouala(value: Date | string): string {
   return dateTimeFormatter.format(toDate(value));
 }
 
+const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: DISPLAY_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Jour calendaire à Douala au format AAAA-MM-JJ (regroupements par jour). */
+export function doualaDayKey(value: Date | string): string {
+  return dayKeyFormatter.format(toDate(value));
+}
+
 /** Ex. « 17/12/2026 » à l'heure de Douala. */
 export function formatDateDouala(value: Date | string): string {
   return dateFormatter.format(toDate(value));

@@ -2,13 +2,31 @@
 import { createPrismaClient } from '../../src/index.ts';
 import { requireEnv } from '../../src/env.ts';
 import { type ClientVolumes, seedClients } from './clients.ts';
+import { type MissionVolumes, seedMissionTypes, seedMissions } from './missions.ts';
 import { seedOrganization, seedSecurity, seedThresholds } from './organization.ts';
 import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
 
-export const SEED_PROFILES: Record<'full' | 'small', ClientVolumes & { historyDays: number }> = {
-  full: { clients: 600, prospects: 250, historyDays: 183 },
-  small: { clients: 60, prospects: 25, historyDays: 60 },
+export const SEED_PROFILES: Record<
+  'full' | 'small',
+  ClientVolumes & MissionVolumes & { historyDays: number }
+> = {
+  full: {
+    clients: 600,
+    prospects: 250,
+    historyDays: 183,
+    perAgentPerDay: 2,
+    perRecoveryPerDay: 1,
+    futureDays: 14,
+  },
+  small: {
+    clients: 60,
+    prospects: 25,
+    historyDays: 60,
+    perAgentPerDay: 1,
+    perRecoveryPerDay: 0.6,
+    futureDays: 7,
+  },
 };
 
 export async function runSeed(options: {
@@ -39,6 +57,14 @@ export async function runSeed(options: {
 
     const c = await seedClients(prisma, rng, plan, profile, anchor, historyStart);
     log(`✔ ${c.clients} clients, ${c.prospects} prospects, ${c.locations} lieux.`);
+
+    await seedMissionTypes(prisma);
+    const m = await seedMissions(prisma, rng, plan, anchor, historyStart, profile);
+    log(
+      m.skipped
+        ? '• Missions déjà générées (réinitialiser la base pour les régénérer).'
+        : `✔ ${m.missions} missions, ${m.assignments} affectations, ${m.history} changements de statut.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

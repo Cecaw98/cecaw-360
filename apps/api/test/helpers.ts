@@ -85,13 +85,21 @@ export function post(
   app: FastifyInstance,
   session: Session | null,
   url: string,
-  options: { payload?: unknown; csrf?: boolean } = {},
+  options: {
+    payload?: unknown;
+    csrf?: boolean;
+    headers?: Record<string, string>;
+    method?: 'POST' | 'PATCH';
+  } = {},
 ) {
   return app.inject({
-    method: 'POST',
+    method: options.method ?? 'POST',
     url,
     cookies: session?.cookies ?? {},
-    headers: options.csrf === false || !session ? {} : { 'x-csrf-token': session.csrf },
+    headers: {
+      ...(options.csrf === false || !session ? {} : { 'x-csrf-token': session.csrf }),
+      ...(options.headers ?? {}),
+    },
     ...(options.payload === undefined ? {} : { payload: options.payload as object }),
   });
 }

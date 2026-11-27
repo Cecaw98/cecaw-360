@@ -6,20 +6,22 @@ Une décision n'est jamais réécrite : une décision modifiée est remplacée p
 
 Les valeurs marquées **provisoires** sont des valeurs de démonstration, non homologuées par CECAW.
 
-| ID    | Sujet                                          | Statut                        | Date       |
-| ----- | ---------------------------------------------- | ----------------------------- | ---------- |
-| D-001 | Base PostgreSQL native (pas de Docker)         | Validée                       | 2026-11-27 |
-| D-002 | Cycle de vie des promesses de paiement         | Validée                       | 2026-11-27 |
-| D-003 | Transitions des missions                       | Validée                       | 2026-11-27 |
-| D-004 | Statuts du rapport (trois dimensions séparées) | Validée                       | 2026-11-27 |
-| D-005 | Seuils et règles de K01, K02 et K10            | Validée (valeurs provisoires) | 2026-11-27 |
-| D-006 | Portefeuille unique de 120 débiteurs           | Validée                       | 2026-11-27 |
-| D-007 | Date d'ancrage de la démonstration             | Validée                       | 2026-11-27 |
-| D-008 | Authentification par cookies httpOnly          | Validée                       | 2026-11-27 |
-| D-009 | Stockage des preuves                           | Validée                       | 2026-11-27 |
-| D-010 | Détection des missions redondantes             | Validée                       | 2026-11-27 |
-| D-011 | Échéance du 17 décembre maintenue              | Validée                       | 2026-11-27 |
-| D-012 | Données fictives sur 6 mois, seed incrémental  | Validée                       | 2026-11-27 |
+| ID    | Sujet                                            | Statut                        | Date       |
+| ----- | ------------------------------------------------ | ----------------------------- | ---------- |
+| D-001 | Base PostgreSQL native (pas de Docker)           | Validée                       | 2026-11-27 |
+| D-002 | Cycle de vie des promesses de paiement           | Validée                       | 2026-11-27 |
+| D-003 | Transitions des missions                         | Validée                       | 2026-11-27 |
+| D-004 | Statuts du rapport (trois dimensions séparées)   | Validée                       | 2026-11-27 |
+| D-005 | Seuils et règles de K01, K02 et K10              | Validée (valeurs provisoires) | 2026-11-27 |
+| D-006 | Portefeuille unique de 120 débiteurs             | Validée                       | 2026-11-27 |
+| D-007 | Date d'ancrage de la démonstration               | Validée                       | 2026-11-27 |
+| D-008 | Authentification par cookies httpOnly            | Validée                       | 2026-11-27 |
+| D-009 | Stockage des preuves                             | Validée                       | 2026-11-27 |
+| D-010 | Détection des missions redondantes               | Validée                       | 2026-11-27 |
+| D-011 | Échéance du 17 décembre maintenue                | Validée                       | 2026-11-27 |
+| D-012 | Données fictives sur 6 mois, seed incrémental    | Validée                       | 2026-11-27 |
+| D-013 | Missions spontanées : politique par type         | Validée                       | 2026-11-27 |
+| D-014 | Clôture des missions après soumission du rapport | Validée                       | 2026-11-27 |
 
 ---
 
@@ -173,3 +175,29 @@ Toutes les valeurs ci-dessous sont **provisoires, non homologuées**, configurab
   - **Reproductible :** graine fixe ; profil réduit `SEED_PROFILE=small` pour les tests.
 - **Limite assumée :** aucune tendance « avant / après » suggérant un effet mesuré de l'application. Le bandeau « DÉMONSTRATION — DONNÉES FICTIVES » est visible sur les tableaux de bord et les exports.
 - **Écart avec la section 6 :** volumes supérieurs aux minimums ; les minimums restent couverts.
+
+## D-013 — Missions spontanées : politique par type
+
+Complète §4.4 et D-003 (statut `DECLARED`). Portée par `MissionType.spontaneousAllowed`.
+
+| Type de mission            | Domaine        | Démarrage sans validation                                             |
+| -------------------------- | -------------- | --------------------------------------------------------------------- |
+| Visite de prospection      | PROSPECTION    | Oui                                                                   |
+| Visite de recouvrement     | RECOVERY       | Oui                                                                   |
+| Localisation de garantie   | GUARANTEE      | Oui                                                                   |
+| Enquête crédit terrain     | CREDIT         | Non : affectation ou validation par un superviseur                    |
+| Visite après décaissement  | CREDIT         | Non                                                                   |
+| Supervision Épargne mobile | MOBILE_SAVINGS | Non                                                                   |
+| Contre-vérification        | CONTROL        | Non (jamais déclarable spontanément : créée depuis un rapport, §4.19) |
+
+- Une mission spontanée exige la permission `mission:create_spontaneous` **et** un motif (`spontaneousReason`).
+- Type autorisé : la mission est créée en `DECLARED`, affectée à son déclarant, et peut être démarrée directement.
+- Type non autorisé : la mission reste `DECLARED` jusqu'à son affectation par un superviseur (`DECLARED → ASSIGNED`).
+
+## D-014 — Clôture des missions après soumission du rapport
+
+Complète D-003 (`REPORT_SUBMITTED → CLOSED`) et conditionne K01.
+
+- Types **sans revue hiérarchique obligatoire** (`requiresSupervisorReview = false`) : clôture automatique à la soumission du rapport (statut `CLOSED`, `closedAt` = date de soumission serveur).
+- Types **avec revue obligatoire** (enquête crédit, visite après décaissement, contre-vérification) : la mission reste `REPORT_SUBMITTED` jusqu'à la relecture par un profil disposant de `report:review` ; la relecture la clôture.
+- Le moment de clôture est conservé dans `MissionStatusHistory`.

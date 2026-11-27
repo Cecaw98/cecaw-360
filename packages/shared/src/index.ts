@@ -6,3 +6,6 @@ export * from './utils/dates';
 export * from './schemas/common';
 export * from './schemas/auth';
 export * from './client/api-client';
+export * from './catalog/mission-types';
+export * from './schemas/missions';
+export * from './workflows/duplicates';
