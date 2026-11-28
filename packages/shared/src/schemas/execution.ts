@@ -98,6 +98,7 @@ export const reportReviewSchema = z.object({
 
 export const reportDetailSchema = z.object({
   id: z.uuid(),
+  visitId: z.uuid().nullable(),
   mission: z.object({
     id: z.uuid(),
     reference: z.string(),

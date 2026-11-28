@@ -1,5 +1,6 @@
 import type { MissionDetail, MissionSummary, Paginated } from '@cecaw/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cachedRequest } from '@/offline/runtime';
 import { api } from '@/services/api';
 
 function toQuery(params: Record<string, string | number | string[] | undefined>) {
@@ -12,18 +13,21 @@ function toQuery(params: Record<string, string | number | string[] | undefined>)
   return `?${q.toString()}`;
 }
 
+/** Hors connexion, les dernières données connues sont servies depuis le cache chiffré (D-016). */
+export type Offline<T> = T & { __offlineSince?: number };
+
 export function useMyMissions(params: Record<string, string | number | string[] | undefined>) {
+  const path = `/missions${toQuery({ pageSize: 50, ...params })}`;
   return useQuery({
     queryKey: ['my-missions', params],
-    queryFn: () =>
-      api.request<Paginated<MissionSummary>>(`/missions${toQuery({ pageSize: 50, ...params })}`),
+    queryFn: () => cachedRequest<Paginated<MissionSummary>>(`missions:${path}`, path),
   });
 }
 
 export function useMission(id: string) {
   return useQuery({
     queryKey: ['mission', id],
-    queryFn: () => api.request<MissionDetail>(`/missions/${id}`),
+    queryFn: () => cachedRequest<MissionDetail>(`mission:${id}`, `/missions/${id}`),
   });
 }
 
@@ -57,9 +61,9 @@ export function useTarget(type: string | undefined, id: string | undefined) {
     queryKey: ['target', type, id],
     enabled: !!type && !!id && (type === 'CLIENT' || type === 'PROSPECT'),
     retry: 0,
-    queryFn: () =>
-      api.request<ClientCard & Record<string, unknown>>(
-        `/${type === 'CLIENT' ? 'clients' : 'prospects'}/${id}`,
-      ),
+    queryFn: () => {
+      const path = `/${type === 'CLIENT' ? 'clients' : 'prospects'}/${id}`;
+      return cachedRequest<ClientCard & Record<string, unknown>>(`target:${id}`, path);
+    },
   });
 }

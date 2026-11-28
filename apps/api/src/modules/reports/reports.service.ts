@@ -684,6 +684,7 @@ export class ReportsService {
 
     return {
       id: r.id,
+      visitId: r.visitId,
       mission: {
         id: r.mission.id,
         reference: r.mission.reference,

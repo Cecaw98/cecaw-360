@@ -46,13 +46,11 @@ const LATE_STATUSES: DbMissionStatus[] = [
   'ACCEPTED',
   'IN_PROGRESS',
 ];
-/** Actions livrées aux étapes suivantes : non proposées tant qu'elles n'existent pas. */
-const NOT_YET_AVAILABLE: readonly MissionTransitionAction[] = [
-  'start',
-  'submit_report',
-  'close',
-  'plan',
-];
+/**
+ * Transitions non proposées comme actions directes : la soumission et la clôture passent par
+ * le rapport (POST /reports/:id/submit, /review) ; la planification d'un brouillon n'est pas utilisée.
+ */
+const NOT_DIRECT_ACTIONS: readonly MissionTransitionAction[] = ['submit_report', 'close', 'plan'];
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const fullName = (u?: { firstName: string; lastName: string; employeeCode: string }) =>
@@ -977,17 +975,21 @@ export class MissionsService {
   private allowedActions(user: AuthUser, m: MissionDetailRow): string[] {
     const actions: string[] = [];
     for (const a of allowedMissionActions(m.status)) {
-      if (NOT_YET_AVAILABLE.includes(a)) continue;
+      if (NOT_DIRECT_ACTIONS.includes(a)) continue;
       const ok =
         a === 'assign' || a === 'reassign'
           ? canOnMission(user, 'assign', m)
           : a === 'accept'
             ? m.assignedToId === user.id && canOnMission(user, 'start', m)
-            : a === 'postpone' || a === 'reschedule'
-              ? canOnMission(user, 'postpone', m)
-              : a === 'cancel'
-                ? canOnMission(user, 'cancel', m)
-                : false;
+            : a === 'start'
+              ? m.assignedToId === user.id &&
+                canOnMission(user, 'start', m) &&
+                (m.status !== 'DECLARED' || m.missionType.spontaneousAllowed)
+              : a === 'postpone' || a === 'reschedule'
+                ? canOnMission(user, 'postpone', m)
+                : a === 'cancel'
+                  ? canOnMission(user, 'cancel', m)
+                  : false;
       if (ok) actions.push(a);
     }
     if (EDITABLE.includes(m.status) && canOnMission(user, 'update', m)) actions.push('update');

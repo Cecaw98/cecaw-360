@@ -5,7 +5,9 @@ import {
   doualaTime,
 } from '@cecaw/shared';
 import { Link, useParams } from 'react-router-dom';
-import { useAcceptMission, useMission, useTarget } from './api';
+import { ExecutionPanel } from '@/features/report/execution-panel';
+import { useLocalVisit } from '@/offline/hooks';
+import { type Offline, useAcceptMission, useMission, useTarget } from './api';
 
 const LOCATION_TYPES: Record<string, string> = { HOME: 'Domicile', BUSINESS: 'Lieu d’activité' };
 const VERIFICATION: Record<string, string> = {
@@ -21,6 +23,7 @@ export function MissionDetailPage() {
   const mission = useMission(id);
   const target = useTarget(mission.data?.target.type, mission.data?.target.id);
   const accept = useAcceptMission(id);
+  const localVisit = useLocalVisit(id);
 
   if (mission.isPending)
     return (
@@ -99,7 +102,17 @@ export function MissionDetailPage() {
         )}
       </section>
 
-      {m.allowedActions.includes('accept') && (
+      {(m as Offline<typeof m>).__offlineSince && (
+        <p
+          role="status"
+          className="bg-cecaw-yellow-50 text-status-warning rounded-md px-3 py-2 text-xs"
+        >
+          Hors connexion : fiche affichée telle qu’enregistrée le{' '}
+          {formatDateTimeDouala(new Date((m as Offline<typeof m>).__offlineSince!))}.
+        </p>
+      )}
+
+      {!localVisit && m.allowedActions.includes('accept') && (
         <button
           type="button"
           disabled={accept.isPending}
@@ -116,9 +129,7 @@ export function MissionDetailPage() {
             : 'Acceptation impossible.'}
         </p>
       )}
-      <p className="text-cecaw-gray-500 text-xs">
-        Le démarrage de la visite et le compte rendu arrivent à l’étape 3.
-      </p>
+      <ExecutionPanel mission={m} />
     </article>
   );
 }

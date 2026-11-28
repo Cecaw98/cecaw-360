@@ -42,7 +42,9 @@ export function createApiClient(options: ApiClientOptions) {
   async function send(path: string, opts: RequestOptions): Promise<Response> {
     const method = opts.method ?? 'GET';
     const headers: Record<string, string> = {};
-    if (opts.body !== undefined) headers['content-type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    // FormData (photos) : le navigateur pose lui-même l'en-tête multipart avec sa frontière.
+    if (opts.body !== undefined && !isForm) headers['content-type'] = 'application/json';
     if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
     if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey;
     try {
@@ -50,7 +52,12 @@ export function createApiClient(options: ApiClientOptions) {
         method,
         headers,
         credentials: 'include',
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        body:
+          opts.body === undefined
+            ? undefined
+            : isForm
+              ? (opts.body as FormData)
+              : JSON.stringify(opts.body),
         signal: opts.signal,
       });
     } catch (error) {

@@ -1,15 +1,23 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileShell } from '@/components/mobile-shell';
 import { LoginPage } from '@/features/auth/login-page';
 import { useSession } from '@/features/auth/use-session';
 import { MissionDetailPage } from '@/features/missions/mission-detail-page';
 import { MissionsPage } from '@/features/missions/missions-page';
+import { NewProspectPage } from '@/features/prospects/new-prospect-page';
+import { SyncPage } from '@/features/sync/sync-page';
 import { TodayPage } from '@/features/today/today-page';
+import { ensureLocalOwner, startSyncTriggers } from '@/offline/runtime';
 import { UpdatePrompt } from './update-prompt';
 
 function Protected({ children }: { children: ReactNode }) {
   const session = useSession();
+  const userId = session.data?.user.id;
+  // Données locales réservées à l'agent connecté ; synchronisation au démarrage et au retour du réseau.
+  useEffect(() => {
+    if (userId) void ensureLocalOwner(userId).then(startSyncTriggers);
+  }, [userId]);
   if (session.isPending) {
     return (
       <p role="status" className="text-cecaw-gray-700 p-6 text-sm">
@@ -54,6 +62,22 @@ export function App() {
           element={
             <Protected>
               <MissionDetailPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/sync"
+          element={
+            <Protected>
+              <SyncPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/prospects/new"
+          element={
+            <Protected>
+              <NewProspectPage />
             </Protected>
           }
         />
