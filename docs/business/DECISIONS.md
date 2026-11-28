@@ -6,26 +6,31 @@ Une décision n'est jamais réécrite : une décision modifiée est remplacée p
 
 Les valeurs marquées **provisoires** sont des valeurs de démonstration, non homologuées par CECAW.
 
-| ID    | Sujet                                                    | Statut                        | Date       |
-| ----- | -------------------------------------------------------- | ----------------------------- | ---------- |
-| D-001 | Base PostgreSQL native (pas de Docker)                   | Validée                       | 2026-11-27 |
-| D-002 | Cycle de vie des promesses de paiement                   | Validée                       | 2026-11-27 |
-| D-003 | Transitions des missions                                 | Validée                       | 2026-11-27 |
-| D-004 | Statuts du rapport (trois dimensions séparées)           | Validée                       | 2026-11-27 |
-| D-005 | Seuils et règles de K01, K02 et K10                      | Validée (valeurs provisoires) | 2026-11-27 |
-| D-006 | Portefeuille unique de 120 débiteurs                     | Validée                       | 2026-11-27 |
-| D-007 | Date d'ancrage de la démonstration                       | Validée                       | 2026-11-27 |
-| D-008 | Authentification par cookies httpOnly                    | Validée                       | 2026-11-27 |
-| D-009 | Stockage des preuves                                     | Validée                       | 2026-11-27 |
-| D-010 | Détection des missions redondantes                       | Validée                       | 2026-11-27 |
-| D-011 | Échéance du 17 décembre maintenue                        | Validée                       | 2026-11-27 |
-| D-012 | Données fictives sur 6 mois, seed incrémental            | Validée                       | 2026-11-27 |
-| D-013 | Missions spontanées : politique par type                 | Validée                       | 2026-11-27 |
-| D-014 | Clôture des missions après soumission du rapport         | Validée                       | 2026-11-27 |
-| D-015 | Seuils GPS provisoires                                   | Validée                       | 2026-11-28 |
-| D-016 | Protection des données hors connexion sur le terminal    | Validée                       | 2026-11-28 |
-| D-017 | Carte des lieux : OpenStreetMap en ligne, liste en repli | Validée                       | 2026-11-28 |
-| D-018 | Formulaires métier v1 de démonstration                   | Validée                       | 2026-11-28 |
+| ID    | Sujet                                                     | Statut                        | Date       |
+| ----- | --------------------------------------------------------- | ----------------------------- | ---------- |
+| D-001 | Base PostgreSQL native (pas de Docker)                    | Validée                       | 2026-11-27 |
+| D-002 | Cycle de vie des promesses de paiement                    | Validée                       | 2026-11-27 |
+| D-003 | Transitions des missions                                  | Validée                       | 2026-11-27 |
+| D-004 | Statuts du rapport (trois dimensions séparées)            | Validée                       | 2026-11-27 |
+| D-005 | Seuils et règles de K01, K02 et K10                       | Validée (valeurs provisoires) | 2026-11-27 |
+| D-006 | Portefeuille unique de 120 débiteurs                      | Validée                       | 2026-11-27 |
+| D-007 | Date d'ancrage de la démonstration                        | Validée                       | 2026-11-27 |
+| D-008 | Authentification par cookies httpOnly                     | Validée                       | 2026-11-27 |
+| D-009 | Stockage des preuves                                      | Validée                       | 2026-11-27 |
+| D-010 | Détection des missions redondantes                        | Validée                       | 2026-11-27 |
+| D-011 | Échéance du 17 décembre maintenue                         | Validée                       | 2026-11-27 |
+| D-012 | Données fictives sur 6 mois, seed incrémental             | Validée                       | 2026-11-27 |
+| D-013 | Missions spontanées : politique par type                  | Validée                       | 2026-11-27 |
+| D-014 | Clôture des missions après soumission du rapport          | Validée                       | 2026-11-27 |
+| D-015 | Seuils GPS provisoires                                    | Validée                       | 2026-11-28 |
+| D-016 | Protection des données hors connexion sur le terminal     | Validée                       | 2026-11-28 |
+| D-017 | Carte des lieux : OpenStreetMap en ligne, liste en repli  | Validée                       | 2026-11-28 |
+| D-018 | Formulaires métier v1 de démonstration                    | Validée                       | 2026-11-28 |
+| D-019 | Couverture des débiteurs : populations P, A, C et période | Validée                       | 2026-11-28 |
+| D-020 | Règles de K03, K04 et K05                                 | Validée                       | 2026-11-28 |
+| D-021 | Statuts et alertes calculés à la lecture                  | Validée                       | 2026-11-28 |
+| D-022 | Contre-vérification réalisée sur la PWA                   | Validée                       | 2026-11-28 |
+| D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
 
 ---
 
@@ -239,3 +244,40 @@ Complète §4.13 et la règle 12.
 - Les 7 formulaires (§4.9) sont créés en **version 1** avec des champs proposés pour la démonstration. **Ce ne sont pas des grilles officielles de CECAW.**
 - Toute évolution crée une version N+1 ; un rapport conserve la version de sa création et est validé contre elle.
 - `FORM_COUNTER_VERIFICATION` est complété à l'étape 4 (reprise des champs comparables).
+
+## D-019 — Couverture des débiteurs : populations P, A, C et période
+
+Complète §4.22 et D-006.
+
+- **P** : débiteurs distincts (`clientId`) du **snapshot retenu**, par défaut le plus récent (`DebtorSnapshot.snapshotDate` maximale). Les snapshots de dates différentes ne sont jamais mélangés.
+- **A** : débiteurs de P ayant au moins un **rapport de recouvrement soumis** dans la période, tentative sans contact comprise.
+- **C** : débiteurs de P dont au moins un de ces rapports indique un **contact effectif**.
+- Une action de suivi seule (`FollowUpAction`, par exemple « rappeler ») **ne compte pas** dans A : seule une intervention rapportée compte.
+- **Période par défaut** : les 30 jours précédant la date de référence (D-007), modifiable par les filtres. La date du snapshot et la période sont toutes deux affichées.
+- Comptage en distinct : plusieurs visites ou plusieurs crédits d'un même débiteur ne le comptent qu'une fois.
+
+## D-020 — Règles de K03, K04 et K05
+
+Valeurs et périmètres de démonstration, non homologués.
+
+- **K03** : dénominateur = rapports soumis dans la période dont le lieu de référence est `VERIFIED` ; numérateur = ceux au statut `ON_SITE_COHERENT`.
+- **K04** : dénominateur = missions `REPORT_SUBMITTED` ou `CLOSED` de la période, hors missions de contre-vérification ; numérateur = celles ayant une contre-vérification **soumise**.
+- **K05** : dénominateur = actions dont l'échéance, passée, tombe dans la période ; numérateur = celles terminées (`completedAt`) au plus tard à l'échéance.
+
+## D-021 — Statuts et alertes calculés à la lecture
+
+- « Échue » (`OVERDUE`) est **déduit** de l'échéance à la lecture (échéance dépassée, action ni terminée, ni vérifiée, ni close), comme « en retard » pour les missions (D-003). Aucune tâche planifiée.
+- Les alertes de §4.20 (actions échues, promesses proches de l'échéance, rapports non transmis, contre-visites à réaliser, missions en retard) sont calculées de la même façon.
+- Les **notifications** internes ne sont enregistrées que pour des événements : action affectée, contre-vérification à réaliser, écart de gravité élevée. Pas d'e-mail ni de SMS.
+
+## D-022 — Contre-vérification réalisée sur la PWA
+
+- La contre-vérification est une mission `COUNTER_VERIFICATION` liée au rapport initial, réalisée par la PWA avec le même parcours que les autres missions (GPS ponctuel, photos, hors connexion).
+- Elle ne peut pas être affectée à l'auteur du rapport initial (pas d'auto-contrôle, §4.19).
+- La comparaison champ par champ (CONCORDANT, DIVERGENT, NON_VERIFIABLE, INCOMPLET) est calculée par les règles de `packages/shared` ; le superviseur fixe la gravité et commente. Le rapport initial n'est jamais modifié.
+
+## D-023 — Périmètre de l'étape 4 et scénario 4 de démonstration
+
+- **Scénario 4** : l'agent de recouvrement visite un débiteur **déjà couvert**. Les chiffres restent à 62,5 % / 40 % / 45, ce qui montre l'absence de double comptage.
+- **Reportés à l'étape 5** : recherche transversale (F-021) et import des référentiels (F-024). Les tournées ne sont faites que si le calendrier le permet, sinon reportées à l'étape 5 ou hors MVP.
+- Le nouveau seed impose une réinitialisation de la base DEMO, soumise à l'accord explicite de l'utilisateur.
