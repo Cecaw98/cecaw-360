@@ -16,6 +16,8 @@ export const envSchema = z.object({
   REFRESH_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(43_200),
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET doit contenir au moins 32 caractères.'),
   LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
+  /** Tentatives de connexion par minute et par adresse IP (§5.3). */
+  LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
   EVIDENCE_STORAGE_DIR: z.string().min(1).default('./storage/evidence'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

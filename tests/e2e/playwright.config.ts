@@ -46,7 +46,13 @@ export default defineConfig({
       command: 'pnpm --filter @cecaw/api exec tsx src/server.ts',
       cwd: root,
       url: 'http://localhost:4000/api/v1/health',
-      env: { DATABASE_URL: testDatabaseUrl, LOG_LEVEL: 'warn' },
+      // Les tests enchaînent de nombreuses connexions depuis la même IP : limite relevée ici seulement
+      // (la limitation elle-même est couverte par apps/api/test/rate-limit.test.ts).
+      env: {
+        DATABASE_URL: testDatabaseUrl,
+        LOG_LEVEL: 'warn',
+        LOGIN_RATE_LIMIT_PER_MINUTE: '1000',
+      },
       reuseExistingServer: false,
       timeout: 60_000,
     },

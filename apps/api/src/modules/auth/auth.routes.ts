@@ -15,7 +15,10 @@ export const authRoutes: FastifyPluginAsyncZod<{ authService: AuthService }> = a
   app.post(
     '/auth/login',
     {
-      config: { csrf: false, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      config: {
+        csrf: false,
+        rateLimit: { max: app.config.LOGIN_RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute' },
+      },
       schema: {
         tags,
         summary: 'Connexion nominative (pose les cookies de session httpOnly)',

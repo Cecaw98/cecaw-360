@@ -7,8 +7,11 @@ test.describe('Web — connexion', () => {
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText('DÉMONSTRATION — DONNÉES FICTIVES')).toBeVisible();
-    // Aucun faux logo : sans fichier officiel, un emplacement neutre s'affiche.
-    await expect(page.getByText('Logo CECAW')).toBeVisible();
+    // Aucun faux logo : le fichier fourni par CECAW (public/branding/logo.svg) s'affiche,
+    // et à défaut un emplacement neutre.
+    await expect(
+      page.getByRole('img', { name: 'CECAW FINANCE S.A.' }).or(page.getByText('Logo CECAW')),
+    ).toBeVisible();
   });
 
   test('affiche une erreur explicite pour un mauvais mot de passe', async ({ page }) => {
