@@ -23,25 +23,56 @@ const locationSelect = {
 export class ClientsService {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private clientWhere(user: AuthUser): Prisma.ClientReferenceWhereInput {
+  /**
+   * Portée OWN : un agent voit aussi la cible des missions qui lui sont affectées (non annulées),
+   * sinon il ne pourrait pas consulter l'adresse de la visite qu'on lui demande de faire.
+   * Ce droit suit l'affectation : une mission réaffectée ne donne plus accès à sa cible.
+   */
+  private async missionTargets(
+    user: AuthUser,
+    targetType: 'CLIENT' | 'PROSPECT',
+    agencies: string[],
+  ) {
+    const rows = await this.prisma.mission.findMany({
+      where: {
+        assignedToId: user.id,
+        targetType,
+        agencyId: { in: agencies },
+        status: { not: 'CANCELLED' },
+      },
+      select: { targetId: true },
+      distinct: ['targetId'],
+    });
+    return rows.map((r) => r.targetId);
+  }
+
+  private async clientWhere(user: AuthUser): Promise<Prisma.ClientReferenceWhereInput> {
     const scope = grantedScope(user.permissions, 'client', 'read');
     if (!scope) throw forbidden();
     const agencies = accessibleAgencyIds(user, scope);
-    return scope === 'AGENCY'
-      ? { agencyId: { in: agencies } }
-      : { agencyId: { in: agencies }, assignedAgentId: user.id };
+    if (scope === 'AGENCY') return { agencyId: { in: agencies } };
+    return {
+      agencyId: { in: agencies },
+      OR: [
+        { assignedAgentId: user.id },
+        { id: { in: await this.missionTargets(user, 'CLIENT', agencies) } },
+      ],
+    };
   }
 
-  private prospectWhere(user: AuthUser): Prisma.ProspectWhereInput {
+  private async prospectWhere(user: AuthUser): Promise<Prisma.ProspectWhereInput> {
     const scope = grantedScope(user.permissions, 'prospect', 'read');
     if (!scope) throw forbidden();
     const agencies = accessibleAgencyIds(user, scope);
-    return scope === 'AGENCY'
-      ? { agencyId: { in: agencies } }
-      : {
-          agencyId: { in: agencies },
-          OR: [{ assignedAgentId: user.id }, { createdById: user.id }],
-        };
+    if (scope === 'AGENCY') return { agencyId: { in: agencies } };
+    return {
+      agencyId: { in: agencies },
+      OR: [
+        { assignedAgentId: user.id },
+        { createdById: user.id },
+        { id: { in: await this.missionTargets(user, 'PROSPECT', agencies) } },
+      ],
+    };
   }
 
   async listClients(
@@ -50,7 +81,7 @@ export class ClientsService {
   ) {
     const where: Prisma.ClientReferenceWhereInput = {
       AND: [
-        this.clientWhere(user),
+        await this.clientWhere(user),
         q.agencyId ? { agencyId: { in: q.agencyId } } : {},
         q.q
           ? {
@@ -85,7 +116,7 @@ export class ClientsService {
 
   async getClient(user: AuthUser, id: string) {
     const client = await this.prisma.clientReference.findFirst({
-      where: { AND: [{ id }, this.clientWhere(user)] },
+      where: { AND: [{ id }, await this.clientWhere(user)] },
       include: { agency: { select: { id: true, code: true, name: true } } },
     });
     if (!client) throw notFound('Client introuvable ou hors de votre périmètre.');
@@ -113,7 +144,7 @@ export class ClientsService {
   ) {
     const where: Prisma.ProspectWhereInput = {
       AND: [
-        this.prospectWhere(user),
+        await this.prospectWhere(user),
         q.agencyId ? { agencyId: { in: q.agencyId } } : {},
         q.status ? { status: q.status as Prisma.EnumProspectStatusFilter['equals'] } : {},
         q.q
@@ -153,7 +184,7 @@ export class ClientsService {
 
   async getProspect(user: AuthUser, id: string) {
     const p = await this.prisma.prospect.findFirst({
-      where: { AND: [{ id }, this.prospectWhere(user)] },
+      where: { AND: [{ id }, await this.prospectWhere(user)] },
       include: { agency: { select: { id: true, code: true, name: true } } },
     });
     if (!p) throw notFound('Prospect introuvable ou hors de votre périmètre.');

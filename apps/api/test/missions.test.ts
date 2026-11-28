@@ -461,17 +461,59 @@ describe('Calendrier (F-004) et charge des agents', () => {
 });
 
 describe('Clients et prospects (lecture)', () => {
-  it('un agent ne voit que ses clients et reçoit 404 pour les autres', async () => {
+  it('un agent ne voit que ses clients et les cibles de ses missions ; 404 pour les autres', async () => {
     const res = await get(ctx.app, agt001, '/api/v1/clients?pageSize=100');
     expect(res.statusCode).toBe(200);
-    const listed = await ctx.prisma.clientReference.findMany({
-      where: { id: { in: res.json().items.map((c: { id: string }) => c.id) } },
+    const listedIds: string[] = res.json().items.map((c: { id: string }) => c.id);
+    const targets = new Set(
+      (
+        await ctx.prisma.mission.findMany({
+          where: { assignedToId: ids.AGT001, targetType: 'CLIENT', status: { not: 'CANCELLED' } },
+          select: { targetId: true },
+        })
+      ).map((m) => m.targetId),
+    );
+    const listed = await ctx.prisma.clientReference.findMany({ where: { id: { in: listedIds } } });
+    expect(listed.every((c) => c.assignedAgentId === ids.AGT001 || targets.has(c.id))).toBe(true);
+    const other = await ctx.prisma.clientReference.findFirst({
+      where: {
+        agencyId: ids.AG01,
+        NOT: { assignedAgentId: ids.AGT001 },
+        id: { notIn: [...targets] },
+      },
     });
-    expect(listed.every((c) => c.assignedAgentId === ids.AGT001)).toBe(true);
-    const other = await ctx.prisma.clientReference.findFirstOrThrow({
-      where: { agencyId: ids.AG01, NOT: { assignedAgentId: ids.AGT001 } },
+    if (other)
+      expect((await get(ctx.app, agt001, `/api/v1/clients/${other.id}`)).statusCode).toBe(404);
+  });
+
+  it('l’accès à la cible suit l’affectation de la mission (perdu après réaffectation)', async () => {
+    // Client dédié : ni affecté à AGT-001, ni cible d'une de ses missions.
+    const free = await ctx.prisma.clientReference.create({
+      data: {
+        sourceSystem: 'CLOUDBANK',
+        sourceClientId: `CB-TEST-${randomUUID()}`,
+        agencyId: ids.AG01!,
+        displayName: 'Client de test (accès par mission)',
+        clientType: 'PARTICULIER',
+        status: 'ACTIF',
+        assignedAgentId: ids.AGT002!,
+      },
     });
-    expect((await get(ctx.app, agt001, `/api/v1/clients/${other.id}`)).statusCode).toBe(404);
+    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(404);
+    const m = await create(
+      sup01,
+      basePayload({
+        targetId: free.id,
+        scheduledStartAt: inDays(30, 8),
+        scheduledEndAt: inDays(30, 9),
+      }),
+    );
+    expect(m.statusCode).toBe(201);
+    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(200);
+    await post(ctx.app, sup01, `/api/v1/missions/${m.json().id}/assign`, {
+      payload: { agentId: ids.AGT002, reason: 'Rééquilibrage' },
+    });
+    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(404);
   });
 
   it('un superviseur lit la fiche d’un client de son agence, pas celle d’une autre agence', async () => {

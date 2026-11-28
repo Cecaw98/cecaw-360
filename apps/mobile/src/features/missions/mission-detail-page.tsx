@@ -50,7 +50,11 @@ export function MissionDetailPage() {
         <h1 className="text-cecaw-blue-900 text-lg font-bold">{m.target.label}</h1>
         <p className="text-sm">{m.missionType.name}</p>
         <p className="mt-1 text-sm">
-          <span className="font-semibold">{MISSION_STATUS_LABELS[m.status]}</span>
+          <span className="font-semibold">
+            {localVisit && !localVisit.submitOpId && m.status !== 'IN_PROGRESS'
+              ? 'En cours (démarrée sur ce téléphone)'
+              : MISSION_STATUS_LABELS[m.status]}
+          </span>
           {m.late && <span className="text-status-danger font-semibold"> · en retard</span>}
         </p>
       </header>

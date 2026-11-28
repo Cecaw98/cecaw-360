@@ -9,6 +9,7 @@ import {
   formatDateTimeDouala,
   payloadSchema,
 } from '@cecaw/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { SyncBadge } from '@/components/sync-badge';
 import type { OutboxOperation } from '@/offline/db';
@@ -49,6 +50,15 @@ function describeCapture(c: CaptureResult) {
 export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
   const visit = useLocalVisit(mission.id);
   const ops = useOutbox(mission.id);
+  const queryClient = useQueryClient();
+  const syncedCount = ops.filter((o) => o.status === 'SYNCED').length;
+  // Chaque confirmation du serveur rafraîchit la fiche (statut réel de la mission).
+  useEffect(() => {
+    if (syncedCount > 0) {
+      void queryClient.invalidateQueries({ queryKey: ['mission', mission.id] });
+      void queryClient.invalidateQueries({ queryKey: ['my-missions'] });
+    }
+  }, [syncedCount, mission.id, queryClient]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
