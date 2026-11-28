@@ -167,3 +167,117 @@ Entrées ajoutées à la fin de chaque étape. Les entrées précédentes ne son
 - Le menu web est filtré par permissions pour l'affichage seulement ; l'API reste la seule protection.
 
 **Prochaine étape** : étape 3 (exécution mobile et comptes rendus) : visites avec check-in et check-out GPS ponctuels, formulaires versionnés (§4.9), brouillons et file de synchronisation hors connexion (Dexie, Idempotency-Key, états LOCAL_SAVED → SYNCED/CONFLICT), photos en stockage privé, soumission figée, addenda, PDF, statuts GPS et temporels ; seed des visites et rapports des missions réalisées ; saisie de prospect sur le terrain (scénario 1). Calendrier : étape 2 close six jours avant l'échéance du 03/12 ; aucun scénario du 17/12 n'est menacé.
+
+---
+
+## Compte rendu — Étape 3 : Exécution mobile et comptes rendus
+
+**Date** : 28/11/2026 (objectif calendrier D-011 : 08/12). **Commits** : `5b3f0b8` → clôture de l'étape.
+
+**Fichiers créés / modifiés** :
+
+- `packages/shared` : `forms/` (moteur, 7 formulaires v1), `workflows/coherence.ts`, `workflows/report-snapshot.ts`, `schemas/execution.ts`, client API (photos en multipart) + tests.
+- `packages/database` : migrations `visit_report_uniqueness` et `prospect_reference_sequence`, `prisma/seed/reports.ts` et `images.ts`, réglages de réalisme du seed, `scripts/reset-test.ts`, `demo:check` (rapports, empreintes, photos).
+- `apps/api` : modules `reports` (visites, rapports, PDF, routes d'exécution), `evidence`, `field` (prospects et lieux) ; accès de l'agent à la cible de ses missions ; limite de connexion configurable ; `test/execution.test.ts`.
+- `apps/mobile` : `offline/` (base Dexie, chiffrement, file, moteur de synchronisation, déclencheurs, cache), parcours de visite, formulaire dynamique, écran Opérations en attente, création de prospect, garde de déconnexion ; tests unitaires.
+- `apps/web` : `/reports`, `/reports/[id]`, `/locations` (carte), lien mission → rapport.
+- `tests/e2e` : T04 hors connexion, scénario 1, rapports et lieux web.
+- Docs : décisions D-015 à D-018, SECURITY_NOTES §8–9, matrice, recette, ce journal.
+
+**Modules réalisés** :
+
+- Visite : démarrage et fin avec position GPS **ponctuelle** (`getCurrentPosition`, jamais de suivi) ou motif d'absence ; trois horodatages distincts.
+- Rapports :
+  - brouillon incomplet accepté ;
+  - soumission validée contre la version du formulaire attachée ;
+  - instantané figé et haché SHA-256 (fonction partagée API/seed) ;
+  - cohérence GPS et temporelle expliquée (7 statuts, jamais de fraude) ;
+  - clôture selon D-014 ;
+  - addenda chaînés, relecture (séparation des tâches), PDF journalisé.
+- Photos : stockage privé, signature binaire, 5 Mo, SHA-256, lecture avec les droits du rapport, compression et suppression EXIF sur le téléphone.
+- Hors connexion :
+  - file chiffrée (AES-GCM, clé non extractible), ordre strict et dépendances ;
+  - clé d'idempotence par opération, états LOCAL_SAVED → SYNCED/CONFLICT ;
+  - « transmis » seulement après confirmation ;
+  - déconnexion bloquée si opérations en attente ;
+  - données réservées à l'agent connecté.
+- Prospects et lieux : création sur le terrain avec position (lieu « visité »), vérification réservée à l'encadrement, historique motivé ; carte OpenStreetMap avec liste de repli.
+- Seed : 3 691 visites et rapports (DEMO), 42 addenda, 305 photos fictives ; tous les cas du §6.5.
+
+**Commandes exécutées** (racine, résultats observés) :
+
+| Commande                         | Résultat                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | OK                                                                                     |
+| `pnpm lint` / `pnpm typecheck`   | 6/6 tâches OK                                                                          |
+| `pnpm test`                      | 4/4 tâches OK — shared 44, mobile 9, database 23, api 83                               |
+| `pnpm build`                     | 4/4 tâches OK                                                                          |
+| `pnpm db:migrate` (DEMO et test) | 2 migrations appliquées, puis « No pending migrations »                                |
+| `pnpm db:seed` (DEMO)            | 3 691 visites et rapports, 305 photos                                                  |
+| `pnpm db:reset:test`             | refusé sur la base DEMO ; base de test vidée puis réensemencée                         |
+| `pnpm test:e2e`                  | 12/12                                                                                  |
+| `pnpm demo:check`                | tous les contrôles satisfaits, dont 3 691 empreintes re-hachées et 305 photos intègres |
+
+**Résultats des tests** : 171 passés / 0 échoué / 0 ignoré (159 Vitest + 12 Playwright).
+
+**Critères d'acceptation** (§7, étape 3) :
+
+| Critère                               | État | Preuve                                                                                   |
+| ------------------------------------- | ---- | ---------------------------------------------------------------------------------------- |
+| Saisie sur smartphone                 | ✅   | E2E T04 et scénario 1 (viewport 360 × 740)                                               |
+| GPS récupéré avec permission          | ✅   | E2E (géolocalisation simulée, « précision 12 m ») ; T02                                  |
+| Absence de GPS correctement gérée     | ✅   | `execution.test.ts` (motif conservé, `GPS_UNAVAILABLE`)                                  |
+| Brouillon sauvegardé                  | ✅   | brouillon local chiffré + `PATCH` ; tests unitaires et API                               |
+| Coupure réseau simulée                | ✅   | E2E T04 (`setOffline`)                                                                   |
+| Reprise après reconnexion             | ✅   | E2E T04 (synchronisation automatique au retour du réseau)                                |
+| Synchronisation sans doublon          | ✅   | E2E T04 (1 rapport, 1 visite) ; rejeu ×3 → 1 création (unitaire) ; Idempotency-Key (API) |
+| Rapport soumis non modifiable         | ✅   | T05 (API) + triggers (base)                                                              |
+| Rapport consultable par la hiérarchie | ✅   | E2E web rapport (CHF-01) ; T12 sur les rapports                                          |
+| Rapport PDF généré                    | ✅   | `execution.test.ts` (`%PDF`, export journalisé)                                          |
+
+**Garde-fous métier** :
+
+- Conformes :
+  - aucun `watchPosition` (vérifié par recherche) ;
+  - lieu de référence et position du téléphone distincts ;
+  - distance calculée seulement sur un lieu vérifié avec une précision suffisante ;
+  - statuts expliqués, sans qualification de fraude ;
+  - rapport figé, addenda, empreintes vérifiables ;
+  - aucun succès simulé hors connexion ;
+  - promesse saisie dans le formulaire sans aucun champ d'encaissement ;
+  - montants en chaîne décimale ;
+  - accès objet par objet (rapports, photos, lieux, cible des missions) ;
+  - audit des actions sensibles ;
+  - aucun secret ni jeton stocké sur le terminal (seul l'identifiant pseudonyme du terminal est en localStorage).
+- Non conformes restants : aucun pour cette étape. Les limites du stockage local sont documentées (SECURITY_NOTES §8).
+
+**Anomalies restantes** :
+
+1. **La base DEMO a été remplie avec la version précédente du seed** (62 % de références non vérifiées). Pour bénéficier des réglages de réalisme (environ 41 % de rapports cohérents sur place), lancer `pnpm db:reset:demo` puis `pnpm db:seed`.
+2. **Aucune mission « en cours » dans la base DEMO actuelle**, car l'ancre (28/11) tombe un samedi. Au 17/12 (jeudi), le seed en générera.
+3. **La promesse saisie dans le formulaire de recouvrement ne crée pas encore d'enregistrement `PaymentPromise`** : c'est l'étape 4 (F-019).
+4. **Le logo officiel déposé dans `apps/web/public/branding/logo.svg` a été inclus par erreur dans le commit `5b3f0b8`**, dont le libellé concerne l'API. Son contenu et son emplacement sont corrects. Il a été copié pour la PWA.
+5. Les tournées ne sont toujours pas livrées (prévu en fin d'étape 4).
+6. Le dossier vide `C:\c` reste à supprimer à la main (étape 2).
+
+**Décisions techniques** :
+
+- D-015 à D-018 consignées.
+- L'instantané du rapport et la sérialisation canonique sont centralisés dans `packages/shared`, pour qu'une empreinte calculée par le seed soit vérifiable par l'API.
+- Un rapport et une visite uniques par mission (contraintes en base) : défense en profondeur en plus de l'idempotence.
+- Ordre de la file strictement croissant. Un tirage aléatoire pouvait inverser deux actions dans la même milliseconde (défaut trouvé par un test intermittent, corrigé).
+- L'agent lit la cible des missions qui lui sont affectées : correction d'un défaut d'usage constaté sur capture d'écran.
+- Limite de connexion configurable ; relevée uniquement pour l'API des tests E2E.
+
+**Prochaine étape** : étape 4 (vérification, actions et tableaux de bord) :
+
+- contre-vérifications indépendantes et comparaison des constats ;
+- actions et échéances ;
+- promesses de paiement (D-002) ;
+- suivi des débiteurs, en distinguant tentative et contact ;
+- les 10 KPI, et notamment le jeu de recouvrement 120 / 75 / 48 / 45 ;
+- tableaux de bord Direction et Recouvrement ;
+- exports filtrés par périmètre ;
+- tournées.
+
+Calendrier : étape 3 close dix jours avant l'échéance du 08/12 ; aucun scénario du 17/12 n'est menacé.
