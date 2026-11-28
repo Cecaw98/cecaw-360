@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   HandCoins,
   LayoutDashboard,
   ListTodo,
@@ -23,7 +24,7 @@ export interface NavItem {
   requires?: { resource: PermissionResource; action: PermissionAction; scope?: 'AGENCY' };
 }
 
-export const CURRENT_STEP = 2;
+export const CURRENT_STEP = 3;
 
 export const NAVIGATION: NavItem[] = [
   { label: 'Accueil', href: '/dashboard', icon: LayoutDashboard, availableAtStep: 1 },
@@ -55,7 +56,20 @@ export const NAVIGATION: NavItem[] = [
     availableAtStep: 2,
     requires: { resource: 'client', action: 'read' },
   },
-  { label: 'Lieux', href: '/locations', icon: MapPin, availableAtStep: 3 },
+  {
+    label: 'Rapports',
+    href: '/reports',
+    icon: FileText,
+    availableAtStep: 3,
+    requires: { resource: 'report', action: 'read' },
+  },
+  {
+    label: 'Lieux',
+    href: '/locations',
+    icon: MapPin,
+    availableAtStep: 3,
+    requires: { resource: 'location', action: 'read' },
+  },
   { label: 'Vérifications', href: '/verifications', icon: ClipboardCheck, availableAtStep: 4 },
   { label: 'Actions à suivre', href: '/actions', icon: ListTodo, availableAtStep: 4 },
   { label: 'Recouvrement', href: '/recovery', icon: HandCoins, availableAtStep: 4 },

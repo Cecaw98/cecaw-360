@@ -17,6 +17,7 @@ import { ErrorState, Loading } from '@/components/ui/states';
 import { useMission } from '@/features/missions/api';
 import { MissionActions } from '@/features/missions/mission-actions';
 import { MissionStatusBadge } from '@/features/missions/mission-status';
+import { MissionReportLink } from '@/features/reports/mission-report-link';
 
 const ACTION_LABELS: Record<string, string> = {
   plan: 'Planification',
@@ -70,6 +71,8 @@ export default function MissionDetailPage({ params }: { params: Promise<{ id: st
         </div>
         <MissionActions mission={m} />
       </div>
+
+      <MissionReportLink missionId={m.id} />
 
       {m.duplicateWarnings.length > 0 && (
         <Alert tone="warning">
