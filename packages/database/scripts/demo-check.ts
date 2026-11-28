@@ -1,15 +1,19 @@
 // pnpm demo:check — vérifications de la base de démonstration.
 // Étape 1 : garde, migrations, volumes des référentiels, comptes et périmètres explicites.
 // Complété aux étapes suivantes (missions, rapports, KPI K06–K08 = 62,5 % / 40 % / 45, répétabilité).
-import { ROLE_CODES } from '@cecaw/shared';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { ROLE_CODES, canonicalJson } from '@cecaw/shared';
 import { createPrismaClient } from '../src/index.ts';
-import { loadRootEnv, requireEnv } from '../src/env.ts';
+import { findRepoRoot, loadRootEnv, requireEnv } from '../src/env.ts';
 import { assertDatabaseKind } from '../src/guard.ts';
 
 loadRootEnv();
 const url = requireEnv('DATABASE_URL');
 const name = await assertDatabaseKind(url, 'DEMO');
 const prisma = createPrismaClient(url);
+const sha256 = (v: string | Buffer) => createHash('sha256').update(v).digest('hex');
 
 type Check = { label: string; ok: boolean; detail: string };
 const checks: Check[] = [];
@@ -152,6 +156,71 @@ try {
     'Historique de statut pour chaque mission',
     noHistory === 0,
     `${noHistory} sans historique`,
+  );
+
+  // --- Étape 3 : visites, rapports figés, preuves (§6.5, §4.18) ----------------------------
+  const forms = await prisma.formTemplate.count({ where: { active: true } });
+  check('Formulaires métier actifs (§4.9)', forms >= 7, `${forms}`);
+
+  const doneWithoutReport = await prisma.mission.count({
+    where: {
+      status: { in: ['REPORT_SUBMITTED', 'CLOSED'] },
+      reports: { none: { status: 'SUBMITTED' } },
+    },
+  });
+  check(
+    'Rapport soumis pour chaque mission réalisée',
+    doneWithoutReport === 0,
+    `${doneWithoutReport} sans rapport`,
+  );
+
+  const coherence = new Map(
+    (
+      await prisma.report.groupBy({
+        by: ['gpsCoherenceStatus'],
+        where: { status: 'SUBMITTED' },
+        _count: true,
+      })
+    ).map((g) => [g.gpsCoherenceStatus, g._count]),
+  );
+  for (const s of [
+    'ON_SITE_COHERENT',
+    'LATE_REPORT',
+    'GPS_UNAVAILABLE',
+    'GPS_INACCURATE',
+    'OFF_SITE_REVIEW',
+  ] as const) {
+    check(`Rapports ${s} (§6.5)`, (coherence.get(s) ?? 0) > 0, `${coherence.get(s) ?? 0}`);
+  }
+
+  // Intégrité : chaque version initiale est re-hachée et comparée (même fonction que l'API).
+  const versions = await prisma.reportVersion.findMany({
+    where: { kind: 'INITIAL' },
+    select: { hash: true, payloadJson: true, report: { select: { immutableHash: true } } },
+  });
+  const broken = versions.filter(
+    (v) => sha256(canonicalJson(v.payloadJson)) !== v.hash || v.hash !== v.report.immutableHash,
+  ).length;
+  check(
+    'Empreintes SHA-256 des rapports vérifiées',
+    versions.length > 0 && broken === 0,
+    `${versions.length} vérifiées, ${broken} invalide(s)`,
+  );
+
+  const evidence = await prisma.evidence.findMany({ select: { storageKey: true, sha256: true } });
+  const storageRoot = resolve(
+    findRepoRoot(),
+    process.env.EVIDENCE_STORAGE_DIR ?? './storage/evidence',
+  );
+  let missingFiles = 0;
+  for (const e of evidence) {
+    const data = await readFile(resolve(storageRoot, e.storageKey)).catch(() => null);
+    if (!data || sha256(data) !== e.sha256) missingFiles += 1;
+  }
+  check(
+    'Photos présentes en stockage privé et intègres',
+    evidence.length > 0 && missingFiles === 0,
+    `${evidence.length} photos, ${missingFiles} manquante(s) ou altérée(s)`,
   );
 } finally {
   await prisma.$disconnect();

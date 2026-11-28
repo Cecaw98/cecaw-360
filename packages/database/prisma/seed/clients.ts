@@ -143,7 +143,7 @@ export async function seedClients(
     // ~55 % des clients ont un domicile connu, ~20 % un lieu d'activité (D-012 : ~500 lieux au total).
     const verifiedAt = addDays(historyStart, rng.int(0, 170));
     const statusRoll = rng.next();
-    const status = statusRoll < 0.6 ? 'VERIFIED' : statusRoll < 0.85 ? 'VISITED' : 'DECLARED';
+    const status = statusRoll < 0.75 ? 'VERIFIED' : statusRoll < 0.92 ? 'VISITED' : 'DECLARED';
     if (rng.chance(0.55)) {
       locations.push(
         locationData(

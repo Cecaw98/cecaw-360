@@ -21,7 +21,8 @@
     "db:migrate": "pnpm --filter @cecaw/database db:migrate",
     "db:seed": "pnpm --filter @cecaw/database db:seed",
     "db:reset:demo": "pnpm --filter @cecaw/database db:reset:demo",
-    "demo:check": "pnpm --filter @cecaw/database demo:check"
+    "demo:check": "pnpm --filter @cecaw/database demo:check",
+    "db:reset:test": "pnpm --filter @cecaw/database db:reset:test"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

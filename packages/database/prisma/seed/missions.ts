@@ -165,7 +165,12 @@ export async function seedMissions(
           const isProspect = type.targetTypes[0] === 'PROSPECT';
           const pool = isProspect ? prospectsByAgency.get(agencyId) : clientsByAgency.get(agencyId);
           if (!pool || pool.length === 0) continue;
-          const target = rng.pick(pool as readonly ({ id: string } & Record<string, unknown>)[]);
+          // Réalisme : la plupart des visites portent sur une adresse déjà connue (lieu enregistré).
+          const located = (pool as { id: string }[]).filter((p) => locationOf.has(p.id));
+          const candidates = located.length > 0 && rng.chance(0.85) ? located : pool;
+          const target = rng.pick(
+            candidates as readonly ({ id: string } & Record<string, unknown>)[],
+          );
           const label = isProspect
             ? ((target.businessName as string | null) ??
               `${target.lastName as string} ${target.firstName as string}`)

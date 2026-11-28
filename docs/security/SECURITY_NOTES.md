@@ -79,8 +79,34 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 - Le mot de passe superutilisateur PostgreSQL du poste a été communiqué en clair pendant la mise en
   place : ne pas le réutiliser ailleurs.
 
-## 8. À traiter aux étapes suivantes
+## 8. Données hors connexion sur le terminal (étape 3, D-016)
 
-Stockage privé des preuves et contrôle MIME/taille (étape 3) ; chiffrement et minimisation des données
-hors connexion dans IndexedDB et limites sur terminal partagé (étape 3) ; contrôle des exports (étape 4) ;
-revue OWASP ASVS / MASVS des points pertinents (étape 5).
+| Mesure             | Mise en œuvre                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Minimisation       | file d'opérations, brouillons, missions et fiches minimales consultées ; aucun solde ni pièce d'identité                                        |
+| Chiffrement        | charges utiles de la file, brouillons, cache et photos chiffrés en AES-GCM 256 bits ; IV aléatoire par enregistrement                           |
+| Clé                | générée par le navigateur, **non extractible** (WebCrypto), conservée dans IndexedDB, détruite à la déconnexion                                 |
+| Déconnexion        | purge complète (données, file, photos, clé) ; bloquée tant que des opérations ne sont pas confirmées, sauf confirmation explicite de leur perte |
+| Changement d'agent | si un autre agent se connecte sur le même navigateur, les données locales du précédent sont purgées                                             |
+| Jetons             | aucun jeton stocké localement (D-008) ; session expirée hors connexion = reconnexion avant synchronisation, sans perte des brouillons           |
+| Succès             | « Transmis » n'est affiché qu'après confirmation du serveur (opération SYNCED)                                                                  |
+
+**Limites (à présenter honnêtement)** :
+
+1. La clé non extractible empêche la lecture des fichiers du navigateur hors session, mais **pas** l'usage des données par une personne qui dispose du téléphone déverrouillé et de la session ouverte.
+2. Un terminal compromis (logiciel malveillant, navigateur modifié) n'est pas protégé.
+3. Le stockage d'un navigateur peut être effacé par l'utilisateur ou le système : des opérations non synchronisées seraient alors perdues. L'écran « Opérations en attente » rend cet état visible.
+4. Avant toute donnée réelle hors connexion (§4.13) : validation par la sécurité de CECAW, verrouillage du terminal imposé (gestion de flotte), durée maximale de conservation locale.
+
+## 9. Preuves photographiques (étape 3, D-009)
+
+- Stockage privé sur disque (`EVIDENCE_STORAGE_DIR`, hors dossier public, exclu de Git) ; la base ne contient que les références.
+- Type vérifié par **signature binaire** (JPEG, PNG, WebP) : le type annoncé par le client n'est pas cru. Taille plafonnée à 5 Mo (refus au-delà). Empreinte SHA-256 enregistrée et contrôlée par `pnpm demo:check`.
+- Aucune URL publique : lecture par `GET /evidence/:id` avec les droits du rapport (auteur ou périmètre d'agence), en-tête `Cache-Control: private, no-store`.
+- Compression côté téléphone : le réencodage supprime les métadonnées EXIF (dont la position GPS de l'appareil photo).
+- Trigger en base : métadonnées immuables, suppression impossible une fois le rapport soumis.
+- **À prévoir** : analyse antivirus des fichiers avant une utilisation réelle, chiffrement du stockage au repos, politique de conservation homologuée.
+
+## 10. À traiter aux étapes suivantes
+
+Contrôle des exports CSV/PDF selon le périmètre (étape 4) ; revue OWASP ASVS / MASVS des points pertinents (étape 5).

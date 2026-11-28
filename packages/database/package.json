@@ -21,7 +21,8 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset:demo": "tsx scripts/reset-demo.ts",
-    "demo:check": "tsx scripts/demo-check.ts"
+    "demo:check": "tsx scripts/demo-check.ts",
+    "db:reset:test": "tsx scripts/reset-test.ts"
   },
   "dependencies": {
     "@cecaw/shared": "workspace:*",
