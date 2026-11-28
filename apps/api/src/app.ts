@@ -2,12 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { createPrismaClient, type PrismaClient } from '@cecaw/database';
-import { API_PREFIX, INSTITUTION_NAME, PRODUCT_NAME } from '@cecaw/shared';
+import { API_PREFIX, EVIDENCE_MAX_BYTES, INSTITUTION_NAME, PRODUCT_NAME } from '@cecaw/shared';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
@@ -21,6 +22,11 @@ import type { AppConfig } from './config/env.js';
 import { AppError } from './lib/errors.js';
 import { AuditService } from './modules/audit/audit.service.js';
 import { clientsRoutes } from './modules/clients/clients.routes.js';
+import { EvidenceService, EvidenceStorage } from './modules/evidence/evidence.service.js';
+import { FieldService } from './modules/field/field.service.js';
+import { executionRoutes } from './modules/reports/execution.routes.js';
+import { ReportsService } from './modules/reports/reports.service.js';
+import { VisitsService } from './modules/reports/visits.service.js';
 import { ClientsService } from './modules/clients/clients.service.js';
 import { IdempotencyService } from './modules/idempotency/idempotency.service.js';
 import { MissionsRepository } from './modules/missions/missions.repository.js';
@@ -98,6 +104,11 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     exposedHeaders: ['x-request-id'],
   });
   await app.register(cookie, { secret: config.COOKIE_SECRET });
+  // Photos : une seule par envoi, 5 Mo maximum (D-009) ; au-delà, l'envoi est refusé.
+  await app.register(multipart, {
+    limits: { fileSize: EVIDENCE_MAX_BYTES, files: 1, fields: 10, parts: 12 },
+    throwFileSizeLimit: true,
+  });
   // Sans ce plugin (tests uniquement), les limites déclarées par route sont ignorées.
   if (options.rateLimit !== false) {
     await app.register(rateLimit, {
@@ -131,6 +142,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   setErrorHandling(app);
 
   const audit = new AuditService(prisma);
+  app.decorate('audit', audit);
   const authService = new AuthService(new AuthRepository(prisma), audit, config);
   await app.register(authentication, { authService });
 
@@ -174,6 +186,18 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         idempotency: new IdempotencyService(prisma),
       });
       await api.register(clientsRoutes, { service: new ClientsService(prisma) });
+      const idempotency = new IdempotencyService(prisma);
+      await api.register(executionRoutes, {
+        visits: new VisitsService(prisma, audit),
+        reports: new ReportsService(prisma, audit),
+        evidence: new EvidenceService(
+          prisma,
+          new EvidenceStorage(config.EVIDENCE_STORAGE_DIR),
+          audit,
+        ),
+        field: new FieldService(prisma, audit),
+        idempotency,
+      });
     },
     { prefix: API_PREFIX },
   );

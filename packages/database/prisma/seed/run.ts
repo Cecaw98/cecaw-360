@@ -3,6 +3,7 @@ import { createPrismaClient } from '../../src/index.ts';
 import { requireEnv } from '../../src/env.ts';
 import { type ClientVolumes, seedClients } from './clients.ts';
 import { type MissionVolumes, seedMissionTypes, seedMissions } from './missions.ts';
+import { seedFormTemplates, seedReports } from './reports.ts';
 import { seedOrganization, seedSecurity, seedThresholds } from './organization.ts';
 import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
@@ -59,11 +60,27 @@ export async function runSeed(options: {
     log(`✔ ${c.clients} clients, ${c.prospects} prospects, ${c.locations} lieux.`);
 
     await seedMissionTypes(prisma);
+    await seedFormTemplates(prisma);
     const m = await seedMissions(prisma, rng, plan, anchor, historyStart, profile);
     log(
       m.skipped
         ? '• Missions déjà générées (réinitialiser la base pour les régénérer).'
         : `✔ ${m.missions} missions, ${m.assignments} affectations, ${m.history} changements de statut.`,
+    );
+
+    // Étape 3 : générateur aléatoire dédié, pour ne pas décaler les données des étapes précédentes.
+    const r = await seedReports(
+      prisma,
+      new Rng(Number(process.env.SEED_RANDOM ?? 360) + 3),
+      anchor,
+      {
+        evidenceDays: options.profile === 'full' ? 45 : 15,
+      },
+    );
+    log(
+      r.skipped
+        ? '• Visites et rapports déjà générés.'
+        : `✔ ${r.visits} visites, ${r.reports} rapports (dont ${r.inProgress} brouillons en cours), ${r.addenda} addenda, ${r.evidence} photos fictives.`,
     );
   } finally {
     await prisma.$disconnect();

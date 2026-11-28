@@ -796,33 +796,37 @@ model TourStop {
 // ============================================================================================
 
 model Visit {
-  id                       String    @id @default(uuid()) @db.Uuid
-  missionId                String    @db.Uuid
-  agentId                  String    @db.Uuid
-  checkInAtDevice          DateTime? @db.Timestamptz(3)
-  checkInReceivedAtServer  DateTime? @db.Timestamptz(3)
-  checkInLatitude          Float?
-  checkInLongitude         Float?
-  checkInAccuracyMeters    Float?
-  checkOutAtDevice         DateTime? @db.Timestamptz(3)
-  checkOutReceivedAtServer DateTime? @db.Timestamptz(3)
-  checkOutLatitude         Float?
-  checkOutLongitude        Float?
-  checkOutAccuracyMeters   Float?
-  offlineFlag              Boolean   @default(false)
-  deviceId                 String?
-  visitOutcome             String?
+  id                           String    @id @default(uuid()) @db.Uuid
+  missionId                    String    @db.Uuid
+  agentId                      String    @db.Uuid
+  checkInAtDevice              DateTime? @db.Timestamptz(3)
+  checkInReceivedAtServer      DateTime? @db.Timestamptz(3)
+  checkInLatitude              Float?
+  checkInLongitude             Float?
+  checkInAccuracyMeters        Float?
+  checkOutAtDevice             DateTime? @db.Timestamptz(3)
+  checkOutReceivedAtServer     DateTime? @db.Timestamptz(3)
+  checkOutLatitude             Float?
+  checkOutLongitude            Float?
+  checkOutAccuracyMeters       Float?
+  /// Motif d'absence de position (permission refusée, indisponible, délai dépassé) — §4.12
+  checkInGpsUnavailableReason  String?
+  checkOutGpsUnavailableReason String?
+  offlineFlag                  Boolean   @default(false)
+  deviceId                     String?
+  visitOutcome                 String?
   /// Contact effectif (C) distinct de la simple tentative (A) — §4.22, F-018
-  contactAttempted         Boolean   @default(false)
-  contactEffective         Boolean   @default(false)
-  createdAt                DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
+  contactAttempted             Boolean   @default(false)
+  contactEffective             Boolean   @default(false)
+  createdAt                    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime  @updatedAt @db.Timestamptz(3)
 
   mission  Mission    @relation(fields: [missionId], references: [id])
   reports  Report[]
   evidence Evidence[]
 
-  @@index([missionId])
+  /// Une mission = une intervention = une visite.
+  @@unique([missionId])
   @@index([agentId, checkInAtDevice])
 }
 
@@ -860,7 +864,8 @@ model Report {
   evidence      Evidence[]
   verifications CounterVerification[] @relation("CvOriginalReport")
 
-  @@index([missionId])
+  /// Un seul rapport par mission et par auteur : un rejeu hors connexion ne peut pas créer de doublon.
+  @@unique([missionId, authorId])
   @@index([authorId, status])
   @@index([submittedAtServer])
 }

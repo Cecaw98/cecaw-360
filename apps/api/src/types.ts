@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@cecaw/database';
 import type { PermissionScope, RoleCode } from '@cecaw/shared';
 import type { AppConfig } from './config/env.js';
+import type { AuditService } from './modules/audit/audit.service.js';
 
 /** Utilisateur authentifié, rechargé depuis la base à chaque requête (session révocable). */
 export interface AuthUser {
@@ -27,6 +28,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     prisma: PrismaClient;
     config: AppConfig;
+    audit: AuditService;
     authenticate: (request: FastifyRequest) => Promise<void>;
   }
   interface FastifyRequest {

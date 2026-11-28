@@ -6,22 +6,26 @@ Une décision n'est jamais réécrite : une décision modifiée est remplacée p
 
 Les valeurs marquées **provisoires** sont des valeurs de démonstration, non homologuées par CECAW.
 
-| ID    | Sujet                                            | Statut                        | Date       |
-| ----- | ------------------------------------------------ | ----------------------------- | ---------- |
-| D-001 | Base PostgreSQL native (pas de Docker)           | Validée                       | 2026-11-27 |
-| D-002 | Cycle de vie des promesses de paiement           | Validée                       | 2026-11-27 |
-| D-003 | Transitions des missions                         | Validée                       | 2026-11-27 |
-| D-004 | Statuts du rapport (trois dimensions séparées)   | Validée                       | 2026-11-27 |
-| D-005 | Seuils et règles de K01, K02 et K10              | Validée (valeurs provisoires) | 2026-11-27 |
-| D-006 | Portefeuille unique de 120 débiteurs             | Validée                       | 2026-11-27 |
-| D-007 | Date d'ancrage de la démonstration               | Validée                       | 2026-11-27 |
-| D-008 | Authentification par cookies httpOnly            | Validée                       | 2026-11-27 |
-| D-009 | Stockage des preuves                             | Validée                       | 2026-11-27 |
-| D-010 | Détection des missions redondantes               | Validée                       | 2026-11-27 |
-| D-011 | Échéance du 17 décembre maintenue                | Validée                       | 2026-11-27 |
-| D-012 | Données fictives sur 6 mois, seed incrémental    | Validée                       | 2026-11-27 |
-| D-013 | Missions spontanées : politique par type         | Validée                       | 2026-11-27 |
-| D-014 | Clôture des missions après soumission du rapport | Validée                       | 2026-11-27 |
+| ID    | Sujet                                                    | Statut                        | Date       |
+| ----- | -------------------------------------------------------- | ----------------------------- | ---------- |
+| D-001 | Base PostgreSQL native (pas de Docker)                   | Validée                       | 2026-11-27 |
+| D-002 | Cycle de vie des promesses de paiement                   | Validée                       | 2026-11-27 |
+| D-003 | Transitions des missions                                 | Validée                       | 2026-11-27 |
+| D-004 | Statuts du rapport (trois dimensions séparées)           | Validée                       | 2026-11-27 |
+| D-005 | Seuils et règles de K01, K02 et K10                      | Validée (valeurs provisoires) | 2026-11-27 |
+| D-006 | Portefeuille unique de 120 débiteurs                     | Validée                       | 2026-11-27 |
+| D-007 | Date d'ancrage de la démonstration                       | Validée                       | 2026-11-27 |
+| D-008 | Authentification par cookies httpOnly                    | Validée                       | 2026-11-27 |
+| D-009 | Stockage des preuves                                     | Validée                       | 2026-11-27 |
+| D-010 | Détection des missions redondantes                       | Validée                       | 2026-11-27 |
+| D-011 | Échéance du 17 décembre maintenue                        | Validée                       | 2026-11-27 |
+| D-012 | Données fictives sur 6 mois, seed incrémental            | Validée                       | 2026-11-27 |
+| D-013 | Missions spontanées : politique par type                 | Validée                       | 2026-11-27 |
+| D-014 | Clôture des missions après soumission du rapport         | Validée                       | 2026-11-27 |
+| D-015 | Seuils GPS provisoires                                   | Validée                       | 2026-11-28 |
+| D-016 | Protection des données hors connexion sur le terminal    | Validée                       | 2026-11-28 |
+| D-017 | Carte des lieux : OpenStreetMap en ligne, liste en repli | Validée                       | 2026-11-28 |
+| D-018 | Formulaires métier v1 de démonstration                   | Validée                       | 2026-11-28 |
 
 ---
 
@@ -201,3 +205,37 @@ Complète D-003 (`REPORT_SUBMITTED → CLOSED`) et conditionne K01.
 - Types **sans revue hiérarchique obligatoire** (`requiresSupervisorReview = false`) : clôture automatique à la soumission du rapport (statut `CLOSED`, `closedAt` = date de soumission serveur).
 - Types **avec revue obligatoire** (enquête crédit, visite après décaissement, contre-vérification) : la mission reste `REPORT_SUBMITTED` jusqu'à la relecture par un profil disposant de `report:review` ; la relecture la clôture.
 - Le moment de clôture est conservé dans `MissionStatusHistory`.
+
+## D-015 — Seuils GPS provisoires
+
+Complète D-005. Valeurs de démonstration, non homologuées, affichées comme telles :
+
+| Paramètre                 | Valeur provisoire |
+| ------------------------- | ----------------- |
+| `MAX_GPS_DISTANCE_METERS` | **150**           |
+| `MAX_GPS_ACCURACY_METERS` | **50**            |
+
+- La distance (Haversine) n'est calculée que si le lieu de référence est `VERIFIED` et si la précision de la capture est suffisante (§4.12).
+- La position du téléphone et le lieu de référence restent deux informations distinctes ; aucune capture ne modifie le lieu de référence sans action explicite tracée dans `LocationHistory`.
+
+## D-016 — Protection des données hors connexion sur le terminal
+
+Complète §4.13 et la règle 12.
+
+- **Minimisation** : seuls les missions du jour et à venir de l'agent, des fiches minimales des cibles, les brouillons et la file d'opérations sont conservés localement. Aucun solde ni pièce d'identité.
+- **Chiffrement** des brouillons et des charges utiles de la file : AES-GCM avec une clé générée par le navigateur et **non extractible** (WebCrypto), conservée dans IndexedDB.
+- **Déconnexion** : purge du cache local. Si des opérations ne sont pas synchronisées, la déconnexion est bloquée avec un avertissement ; elle n'est possible qu'après confirmation explicite de la perte de ces données.
+- **Limites documentées** (SECURITY_NOTES) : la clé non extractible protège contre une lecture des fichiers du navigateur, pas contre une personne utilisant la session ouverte sur le terminal, ni contre un terminal compromis.
+- Pas de JWT stocké localement (D-008) : une session expirée hors connexion impose une reconnexion avant synchronisation, sans perte des brouillons.
+
+## D-017 — Carte des lieux
+
+- Fonds de carte **OpenStreetMap** chargés en ligne (Leaflet), avec l'attribution « © les contributeurs d'OpenStreetMap ».
+- Sans réseau ou si les tuiles ne se chargent pas, l'écran affiche la **liste** des lieux (adresse, coordonnées, statut de vérification).
+- **Prérequis de la démonstration** : connexion Internet sur le poste de présentation.
+
+## D-018 — Formulaires métier v1 de démonstration
+
+- Les 7 formulaires (§4.9) sont créés en **version 1** avec des champs proposés pour la démonstration. **Ce ne sont pas des grilles officielles de CECAW.**
+- Toute évolution crée une version N+1 ; un rapport conserve la version de sa création et est validé contre elle.
+- `FORM_COUNTER_VERIFICATION` est complété à l'étape 4 (reprise des champs comparables).
