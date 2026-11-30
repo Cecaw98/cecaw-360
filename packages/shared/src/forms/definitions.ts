@@ -447,11 +447,46 @@ export const FORM_MOBILE_SAVINGS_CONTROL_V1: FormDefinition = {
   ],
 };
 
-/** Complété à l'étape 4 (reprise des champs comparables du rapport contrôlé). */
+/**
+ * Contre-vérification (§4.19, D-022, D-024). Champs propres au contrôleur ; les champs comparables
+ * du formulaire contrôlé y sont ajoutés à l'exécution par `counterVerificationForm()` avec leurs
+ * codes d'origine, pour aligner CONSTAT INITIAL | CONSTAT SUPERVISEUR | ÉCART.
+ */
 export const FORM_COUNTER_VERIFICATION_V1: FormDefinition = {
   code: 'FORM_COUNTER_VERIFICATION',
   version: 1,
   name: 'Contre-vérification',
   domain: 'CONTROL',
-  fields: [...COMMON_VISIT_FIELDS],
+  fields: [
+    ...COMMON_VISIT_FIELDS,
+    {
+      code: 'placeMatches',
+      label: 'Le lieu visité correspond au lieu déclaré dans le rapport initial',
+      type: 'select',
+      required: true,
+      section: 'Contrôle du lieu',
+      options: YES_NO_UNKNOWN,
+    },
+    {
+      code: 'supportingDocuments',
+      label: 'Justificatifs consultés',
+      type: 'textarea',
+      required: false,
+      section: 'Conclusion',
+    },
+    {
+      code: 'conclusion',
+      label: 'Conclusion du contrôleur',
+      type: 'select',
+      required: true,
+      section: 'Conclusion',
+      options: opts([
+        ['CONFIRMED', 'Constat initial confirmé'],
+        ['PARTIALLY_CONFIRMED', 'Constat initial partiellement confirmé'],
+        ['NOT_CONFIRMED', 'Constat initial non confirmé'],
+        ['NOT_VERIFIABLE', 'Vérification impossible'],
+      ]),
+      help: 'Appréciation des faits constatés, sans qualification des personnes.',
+    },
+  ],
 };

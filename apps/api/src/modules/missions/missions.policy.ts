@@ -51,3 +51,30 @@ export function assertMissionAccess(
     throw notFound('Mission introuvable ou hors de votre périmètre.');
   if (action !== 'read' && !canOnMission(user, action, mission)) throw forbidden();
 }
+
+export interface ExecutableMission extends MissionAccessTarget {
+  missionType: { domain: string };
+}
+
+/**
+ * Exécution sur le terrain (accepter, démarrer, terminer, rédiger le rapport), toujours par
+ * l'agent affecté. Une mission de contrôle exige `verification:execute` (D-022) : un agent
+ * terrain ne réalise jamais de contre-vérification, même affecté par erreur.
+ */
+export function canExecuteMission(user: AuthUser, mission: ExecutableMission): boolean {
+  if (mission.assignedToId !== user.id) return false;
+  if (mission.missionType.domain !== 'CONTROL') return canOnMission(user, 'start', mission);
+  const scope = grantedScope(user.permissions, 'verification', 'execute');
+  return !!scope && accessibleAgencyIds(user, scope).includes(mission.agencyId);
+}
+
+/** 404 si la mission n'est pas lisible ; 403 si elle l'est mais que l'exécution est interdite. */
+export function assertExecutionAccess(
+  user: AuthUser,
+  mission: ExecutableMission | null,
+  message = 'Seul l’agent affecté peut exécuter cette mission.',
+) {
+  if (!mission || !canOnMission(user, 'read', mission))
+    throw notFound('Mission introuvable ou hors de votre périmètre.');
+  if (!canExecuteMission(user, mission)) throw forbidden(message);
+}

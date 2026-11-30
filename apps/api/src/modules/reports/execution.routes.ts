@@ -22,7 +22,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError, unauthenticated } from '../../lib/errors.js';
 import { errorResponses } from '../../lib/openapi.js';
-import { requirePermission } from '../../middleware/authorize.js';
+import { requireAnyPermission, requirePermission } from '../../middleware/authorize.js';
 import type { AuthUser } from '../../types.js';
 import type { EvidenceService } from '../evidence/evidence.service.js';
 import { type FieldService, locationListQuerySchema } from '../field/field.service.js';
@@ -89,7 +89,10 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
   app.post(
     '/missions/:id/start',
     {
-      preHandler: [app.authenticate, requirePermission('mission', 'start')],
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['mission', 'start'], ['verification', 'execute']),
+      ],
       schema: {
         tags: tagsVisit,
         summary: 'Démarrer la mission (check-in) avec position GPS ponctuelle ou motif d’absence',
@@ -107,7 +110,10 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
   app.post(
     '/visits/:id/check-out',
     {
-      preHandler: [app.authenticate, requirePermission('mission', 'start')],
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['mission', 'start'], ['verification', 'execute']),
+      ],
       schema: {
         tags: tagsVisit,
         summary: 'Terminer la visite (check-out) avec position GPS ponctuelle ou motif d’absence',
@@ -156,7 +162,10 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
   app.post(
     '/reports',
     {
-      preHandler: [app.authenticate, requirePermission('report', 'create')],
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['report', 'create'], ['verification', 'execute']),
+      ],
       schema: {
         tags: tagsReport,
         summary: 'Créer le brouillon du rapport d’une mission démarrée',
@@ -187,7 +196,10 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
   app.patch(
     '/reports/:id',
     {
-      preHandler: [app.authenticate, requirePermission('report', 'create')],
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['report', 'create'], ['verification', 'execute']),
+      ],
       schema: {
         tags: tagsReport,
         summary: 'Sauvegarder le brouillon (refusé après soumission : 409)',
@@ -202,7 +214,10 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
   app.post(
     '/reports/:id/submit',
     {
-      preHandler: [app.authenticate, requirePermission('report', 'submit')],
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['report', 'submit'], ['verification', 'execute']),
+      ],
       schema: {
         tags: tagsReport,
         summary: 'Soumettre : rapport figé, haché, cohérence calculée (D-014)',

@@ -8,9 +8,11 @@ import {
   FORM_PROSPECTION_V1,
   FORM_RECOVERY_VISIT_V1,
 } from './definitions';
+import { counterVerificationForm } from './counter-verification';
 import type { FormDefinition } from './engine';
 
 export * from './engine';
+export * from './counter-verification';
 export { COMMON_VISIT_FIELDS } from './definitions';
 
 const ALL: FormDefinition[] = [
@@ -42,3 +44,22 @@ export function latestForm(code: string): FormDefinition | undefined {
 }
 
 export const ALL_FORMS: readonly FormDefinition[] = ALL;
+
+export interface FormRef {
+  code: string;
+  version: number;
+}
+
+/**
+ * Définition effective d'un rapport : celle de sa version figée, composée avec la version du
+ * formulaire contrôlé lorsqu'il s'agit d'une contre-vérification (D-024).
+ */
+export function resolveReportForm(
+  form: FormRef,
+  controlled?: FormRef | null,
+): FormDefinition | undefined {
+  const def = getForm(form.code, form.version);
+  if (!def || !controlled) return def;
+  const target = getForm(controlled.code, controlled.version);
+  return target ? counterVerificationForm(def, target) : undefined;
+}

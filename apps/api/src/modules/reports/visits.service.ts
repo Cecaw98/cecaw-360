@@ -9,7 +9,7 @@ import {
 import { AppError, forbidden, notFound } from '../../lib/errors.js';
 import type { AuthUser } from '../../types.js';
 import type { AuditService } from '../audit/audit.service.js';
-import { assertMissionAccess } from '../missions/missions.policy.js';
+import { assertExecutionAccess } from '../missions/missions.policy.js';
 
 type Tx = Prisma.TransactionClient;
 export interface Meta {
@@ -30,9 +30,7 @@ export class VisitsService {
       where: { id: missionId },
       include: { missionType: true },
     });
-    assertMissionAccess(user, 'start', m);
-    if (m!.assignedToId !== user.id)
-      throw forbidden('Seul l’agent affecté peut démarrer la mission.');
+    assertExecutionAccess(user, m, 'Seul l’agent affecté peut démarrer la mission.');
     const check = checkMissionTransition({ from: m!.status, action: 'start' });
     if (!check.ok) throw new AppError('ILLEGAL_TRANSITION', check.message);
     if (check.transition.requiresSpontaneousAuthorization && !m!.missionType.spontaneousAllowed) {
@@ -93,9 +91,12 @@ export class VisitsService {
 
   /** POST /visits/:id/check-out — fin de visite avec capture ponctuelle de départ. */
   async checkOut(tx: Tx, user: AuthUser, visitId: string, input: VisitCheckOutInput, meta: Meta) {
-    const visit = await tx.visit.findUnique({ where: { id: visitId }, include: { mission: true } });
+    const visit = await tx.visit.findUnique({
+      where: { id: visitId },
+      include: { mission: { include: { missionType: { select: { domain: true } } } } },
+    });
     if (!visit) throw notFound('Visite introuvable ou hors de votre périmètre.');
-    assertMissionAccess(user, 'start', visit.mission);
+    assertExecutionAccess(user, visit.mission, 'Seul l’agent de la visite peut la terminer.');
     if (visit.agentId !== user.id) throw forbidden('Seul l’agent de la visite peut la terminer.');
     if (visit.checkOutAtDevice) throw new AppError('CONFLICT', 'La visite est déjà terminée.');
     if (visit.mission.status !== 'IN_PROGRESS') {

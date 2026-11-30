@@ -19,7 +19,7 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { errorResponses } from '../../lib/openapi.js';
-import { requirePermission } from '../../middleware/authorize.js';
+import { requireAnyPermission, requirePermission } from '../../middleware/authorize.js';
 import { listOf } from '../organizations/organizations.schemas.js';
 import { IDEMPOTENCY_HEADER, type IdempotencyService } from '../idempotency/idempotency.service.js';
 import { MissionsController } from './missions.controller.js';
@@ -219,7 +219,10 @@ export const missionsRoutes: FastifyPluginAsyncZod<{
   app.post(
     '/missions/:id/accept',
     {
-      preHandler: auth('mission', 'start'),
+      preHandler: [
+        app.authenticate,
+        requireAnyPermission(['mission', 'start'], ['verification', 'execute']),
+      ],
       schema: {
         tags,
         summary: 'Acceptation par l’agent affecté',

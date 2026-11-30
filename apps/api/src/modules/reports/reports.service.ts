@@ -12,9 +12,9 @@ import {
   type ReportDetail,
   type ReportSubmitInput,
   evaluateCoherence,
-  getForm,
   grantedScope,
   payloadSchema,
+  resolveReportForm,
 } from '@cecaw/shared';
 import { AppError, forbidden, notFound } from '../../lib/errors.js';
 import { canonicalJson, sha256 } from '../../lib/hash.js';
@@ -22,6 +22,8 @@ import { thresholdValue } from '../../lib/thresholds.js';
 import { accessibleAgencyIds } from '../../policies/agency-scope.js';
 import type { AuthUser } from '../../types.js';
 import type { AuditService } from '../audit/audit.service.js';
+import { canExecuteMission, canOnMission } from '../missions/missions.policy.js';
+import type { VerificationsService } from '../verifications/verifications.service.js';
 import type { Meta } from './visits.service.js';
 
 type Tx = Prisma.TransactionClient;
@@ -56,6 +58,7 @@ export class ReportsService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
+    private readonly verifications?: Pick<VerificationsService, 'recordFindings'>,
   ) {}
 
   // ----------------------------------------------------------------- contrôle d'accès
@@ -74,11 +77,42 @@ export class ReportsService {
     if (!ok) throw notFound('Rapport introuvable ou hors de votre périmètre.');
   }
 
-  private formOf(code: string, version: number): FormDefinition {
-    const def = getForm(code, version);
+  /**
+   * Définition effective d'un rapport : sa version figée, composée avec la version du formulaire
+   * contrôlé pour une contre-vérification (D-024).
+   */
+  private async formOf(
+    db: Db,
+    report: { missionId: string; formCode: string; formVersion: number },
+  ): Promise<FormDefinition> {
+    const cv = await db.counterVerification.findUnique({
+      where: { verificationMissionId: report.missionId },
+      select: { originalReport: { select: { formVersion: true, formTemplate: true } } },
+    });
+    const controlled = cv
+      ? { code: cv.originalReport.formTemplate.code, version: cv.originalReport.formVersion }
+      : null;
+    const def = resolveReportForm(
+      { code: report.formCode, version: report.formVersion },
+      controlled,
+    );
     if (!def)
-      throw new AppError('INTERNAL_ERROR', `Formulaire ${code} v${version} absent du registre.`);
+      throw new AppError(
+        'INTERNAL_ERROR',
+        `Formulaire ${report.formCode} v${report.formVersion} absent du registre.`,
+      );
     return def;
+  }
+
+  /** Droit d'écriture : mission ordinaire (report:*) ou contre-vérification (D-022). */
+  private canWrite(
+    user: AuthUser,
+    action: 'create' | 'submit',
+    mission: { missionType: { domain: string } },
+  ) {
+    return mission.missionType.domain === 'CONTROL'
+      ? !!grantedScope(user.permissions, 'verification', 'execute')
+      : !!grantedScope(user.permissions, 'report', action);
   }
 
   // ----------------------------------------------------------------- brouillon
@@ -94,20 +128,15 @@ export class ReportsService {
     },
     meta: Meta,
   ) {
-    if (!grantedScope(user.permissions, 'report', 'create')) throw forbidden();
     const mission = await tx.mission.findUnique({
       where: { id: input.missionId },
       include: { missionType: true },
     });
-    const scope = grantedScope(user.permissions, 'mission', 'read');
-    if (
-      !mission ||
-      !scope ||
-      !accessibleAgencyIds(user, scope).includes(mission.agencyId) ||
-      mission.assignedToId !== user.id
-    ) {
+    if (!mission || !canOnMission(user, 'read', mission) || mission.assignedToId !== user.id) {
       throw notFound('Mission introuvable ou hors de votre périmètre.');
     }
+    if (!this.canWrite(user, 'create', mission) || !canExecuteMission(user, mission))
+      throw forbidden();
     if (mission.status !== 'IN_PROGRESS') {
       throw new AppError(
         'BUSINESS_RULE',
@@ -131,7 +160,11 @@ export class ReportsService {
         });
     if (!template)
       throw new AppError('BUSINESS_RULE', 'Aucun formulaire actif pour ce type de mission.');
-    const def = this.formOf(template.code, template.version);
+    const def = await this.formOf(tx, {
+      missionId: mission.id,
+      formCode: template.code,
+      formVersion: template.version,
+    });
     const parsed = payloadSchema(def, 'draft').safeParse(input.payload);
     if (!parsed.success) throw validationError(def, parsed.error);
 
@@ -179,7 +212,11 @@ export class ReportsService {
         'Ce rapport est déjà soumis : il est figé. Utilisez un addendum pour le corriger.',
       );
     }
-    const def = this.formOf(report!.formTemplate.code, report!.formVersion);
+    const def = await this.formOf(this.prisma, {
+      missionId: report!.missionId,
+      formCode: report!.formTemplate.code,
+      formVersion: report!.formVersion,
+    });
     const parsed = payloadSchema(def, 'draft').safeParse(input.payload);
     if (!parsed.success) throw validationError(def, parsed.error);
     await this.prisma.report.updateMany({
@@ -207,7 +244,7 @@ export class ReportsService {
     });
     this.assertRead(user, report);
     const r = report!;
-    if (r.authorId !== user.id || !grantedScope(user.permissions, 'report', 'submit')) {
+    if (r.authorId !== user.id || !this.canWrite(user, 'submit', r.mission)) {
       throw forbidden('Seul l’auteur peut soumettre ce rapport.');
     }
     if (r.status !== 'DRAFT') {
@@ -230,7 +267,11 @@ export class ReportsService {
     }
 
     // Validation contre la version du formulaire attachée au rapport (jamais la version active).
-    const def = this.formOf(r.formTemplate.code, r.formVersion);
+    const def = await this.formOf(tx, {
+      missionId: r.missionId,
+      formCode: r.formTemplate.code,
+      formVersion: r.formVersion,
+    });
     const parsed = payloadSchema(def, 'submit').safeParse(input.payload);
     if (!parsed.success) throw validationError(def, parsed.error);
     const payload = parsed.data as FormPayload;
@@ -362,6 +403,20 @@ export class ReportsService {
         },
       });
     }
+    // Contre-vérification : comparaison calculée et enregistrée dans la même transaction.
+    if (r.mission.missionType.domain === 'CONTROL') {
+      if (!this.verifications)
+        throw new AppError('INTERNAL_ERROR', 'Module des contre-vérifications indisponible.');
+      await this.verifications.recordFindings(tx, {
+        missionId: r.missionId,
+        authorId: user.id,
+        payload,
+        distanceMeters: coherence.distanceMeters,
+        performedAt: r.visit.checkInAtDevice ?? recordedAtDevice,
+        submittedAt: meta.receivedAt,
+        meta,
+      });
+    }
     await this.audit.appendWithin(tx, {
       actorId: user.id,
       action: 'REPORT_SUBMITTED',
@@ -423,7 +478,11 @@ export class ReportsService {
     }
     if (r.status !== 'SUBMITTED')
       throw new AppError('BUSINESS_RULE', 'Un addendum ne concerne qu’un rapport soumis.');
-    const def = this.formOf(r.formTemplate.code, r.formVersion);
+    const def = await this.formOf(tx, {
+      missionId: r.missionId,
+      formCode: r.formTemplate.code,
+      formVersion: r.formVersion,
+    });
     const parsed = payloadSchema(def, 'draft').safeParse(input.changes);
     if (!parsed.success) throw validationError(def, parsed.error);
 
@@ -651,7 +710,11 @@ export class ReportsService {
               })
               .then((p) => (p ? (p.businessName ?? `${p.lastName} ${p.firstName}`) : '—'))
           : '—';
-    const def = this.formOf(r.formTemplate.code, r.formVersion);
+    const def = await this.formOf(db, {
+      missionId: r.missionId,
+      formCode: r.formTemplate.code,
+      formVersion: r.formVersion,
+    });
     const initial = r.versions.find((v) => v.kind === 'INITIAL');
     const hashVerified = initial
       ? sha256(canonicalJson(initial.payloadJson)) === initial.hash &&
@@ -681,6 +744,25 @@ export class ReportsService {
       actions.push('review');
     }
     if (r.status === 'SUBMITTED') actions.push('pdf');
+    const isControl = r.mission.missionType.domain === 'CONTROL';
+    const cvRead = grantedScope(user.permissions, 'verification', 'read');
+    const counterVerifications =
+      cvRead && accessibleAgencyIds(user, cvRead).includes(r.mission.agencyId)
+        ? await db.counterVerification.findMany({
+            where: isControl ? { verificationMissionId: r.missionId } : { originalReportId: r.id },
+            select: { id: true, status: true, findingsJson: true, createdAt: true },
+            orderBy: { createdAt: 'asc' },
+          })
+        : [];
+    const cvCreate = grantedScope(user.permissions, 'verification', 'create');
+    if (
+      r.status === 'SUBMITTED' &&
+      !isControl &&
+      r.authorId !== user.id &&
+      cvCreate &&
+      accessibleAgencyIds(user, cvCreate).includes(r.mission.agencyId)
+    )
+      actions.push('counter_verify');
 
     return {
       id: r.id,
@@ -756,6 +838,15 @@ export class ReportsService {
         capturedAtDevice: iso(e.capturedAtDevice),
         uploadedAtServer: e.uploadedAtServer.toISOString(),
       })),
+      counterVerifications: counterVerifications.map((c) => ({
+        id: c.id,
+        status: c.status,
+        overall:
+          (c.findingsJson as { overall?: 'CONCORDANT' | 'DIVERGENT' | 'NON_VERIFIABLE' } | null)
+            ?.overall ?? null,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      isCounterVerification: isControl,
       allowedActions: actions,
     };
   }

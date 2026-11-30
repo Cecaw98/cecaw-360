@@ -25,7 +25,17 @@ import { thresholdValue } from '../../lib/thresholds.js';
 import { accessibleAgencyIds } from '../../policies/agency-scope.js';
 import type { AuthUser } from '../../types.js';
 import type { AuditService } from '../audit/audit.service.js';
-import { assertMissionAccess, canOnMission, missionScopeWhere } from './missions.policy.js';
+import {
+  assertEligibleVerifier,
+  excludedVerifiers,
+} from '../verifications/verifications.policy.js';
+import {
+  assertExecutionAccess,
+  assertMissionAccess,
+  canExecuteMission,
+  canOnMission,
+  missionScopeWhere,
+} from './missions.policy.js';
 import type {
   MissionDetailRow,
   MissionListRow,
@@ -572,9 +582,35 @@ export class MissionsService {
         throw new AppError('CONFLICT', 'La mission est déjà affectée à cet agent.');
       }
       const transition = this.check(m!.status, reassign ? 'reassign' : 'assign', input.reason);
-      await this.assertEligibleAssignee(tx, input.agentId, m!.agencyId);
+      if (m!.missionType.domain === 'CONTROL') {
+        // Contre-vérification : contrôleur habilité et indépendant du rapport contrôlé (§4.19).
+        const cv = await tx.counterVerification.findUnique({
+          where: { verificationMissionId: id },
+          select: {
+            originalReport: {
+              select: { authorId: true, mission: { select: { assignedToId: true } } },
+            },
+          },
+        });
+        if (!cv) throw new AppError('BUSINESS_RULE', 'Contre-vérification introuvable.');
+        await assertEligibleVerifier(
+          tx,
+          input.agentId,
+          m!.agencyId,
+          excludedVerifiers(cv.originalReport),
+        );
+      } else {
+        await this.assertEligibleAssignee(tx, input.agentId, m!.agencyId);
+      }
       const now = new Date();
       await this.applyTransition(tx, m!, transition.to, { assignedToId: input.agentId }, now);
+      if (m!.missionType.domain === 'CONTROL') {
+        // Le contrôleur de la contre-vérification suit l'affectation de sa mission.
+        await tx.counterVerification.updateMany({
+          where: { verificationMissionId: id, status: 'DRAFT' },
+          data: { supervisorId: input.agentId },
+        });
+      }
       await tx.missionAssignment.updateMany({
         where: { missionId: id, revokedAt: null },
         data: { revokedAt: now },
@@ -618,9 +654,7 @@ export class MissionsService {
   async accept(user: AuthUser, id: string, meta: Meta) {
     return this.prisma.$transaction(async (tx) => {
       const m = await this.repo.findForAccess(id, tx);
-      assertMissionAccess(user, 'start', m);
-      if (m!.assignedToId !== user.id)
-        throw forbidden('Seul l’agent affecté peut accepter la mission.');
+      assertExecutionAccess(user, m, 'Seul l’agent affecté peut accepter la mission.');
       const transition = this.check(m!.status, 'accept');
       const now = new Date();
       await this.applyTransition(tx, m!, transition.to, {}, now);
@@ -968,6 +1002,44 @@ export class MissionsService {
         newScheduledStartAt: iso(h.newScheduledStartAt),
       })),
       duplicateWarnings,
+      counterVerification:
+        row.missionType.domain === 'CONTROL' ? await this.controlContext(row.id, db) : null,
+    };
+  }
+
+  /** Cible et formulaire contrôlés, sans le constat initial (indépendance du contrôle, §4.19). */
+  private async controlContext(missionId: string, db: Tx | typeof this.prisma) {
+    const cv = await db.counterVerification.findUnique({
+      where: { verificationMissionId: missionId },
+      select: {
+        id: true,
+        originalMission: {
+          select: {
+            reference: true,
+            targetType: true,
+            targetId: true,
+            missionType: { select: { name: true } },
+          },
+        },
+        originalReport: { select: { formVersion: true, formTemplate: { select: { code: true } } } },
+      },
+    });
+    if (!cv) return null;
+    const o = cv.originalMission;
+    const labels = await this.repo.targetLabels([{ type: o.targetType, id: o.targetId }], db);
+    return {
+      verificationId: cv.id,
+      originalMissionReference: o.reference,
+      originalMissionType: o.missionType.name,
+      controlledTarget: {
+        type: o.targetType,
+        id: o.targetId,
+        label: labels.get(o.targetId) ?? 'Cible introuvable',
+      },
+      controlledForm: {
+        code: cv.originalReport.formTemplate.code,
+        version: cv.originalReport.formVersion,
+      },
     };
   }
 
@@ -980,10 +1052,9 @@ export class MissionsService {
         a === 'assign' || a === 'reassign'
           ? canOnMission(user, 'assign', m)
           : a === 'accept'
-            ? m.assignedToId === user.id && canOnMission(user, 'start', m)
+            ? canExecuteMission(user, m)
             : a === 'start'
-              ? m.assignedToId === user.id &&
-                canOnMission(user, 'start', m) &&
+              ? canExecuteMission(user, m) &&
                 (m.status !== 'DECLARED' || m.missionType.spontaneousAllowed)
               : a === 'postpone' || a === 'reschedule'
                 ? canOnMission(user, 'postpone', m)

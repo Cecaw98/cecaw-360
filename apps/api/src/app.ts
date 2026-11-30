@@ -35,6 +35,8 @@ import { MissionsService } from './modules/missions/missions.service.js';
 import { AuthRepository } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { verificationsRoutes } from './modules/verifications/verifications.routes.js';
+import { VerificationsService } from './modules/verifications/verifications.service.js';
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
 import { organizationsRoutes } from './modules/organizations/organizations.routes.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
@@ -181,15 +183,21 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       await api.register(organizationsRoutes, {
         service: new OrganizationsService(new OrganizationsRepository(prisma)),
       });
+      const missionsRepository = new MissionsRepository(prisma);
       await api.register(missionsRoutes, {
-        service: new MissionsService(new MissionsRepository(prisma), audit),
+        service: new MissionsService(missionsRepository, audit),
+        idempotency: new IdempotencyService(prisma),
+      });
+      const verifications = new VerificationsService(prisma, missionsRepository, audit);
+      await api.register(verificationsRoutes, {
+        service: verifications,
         idempotency: new IdempotencyService(prisma),
       });
       await api.register(clientsRoutes, { service: new ClientsService(prisma) });
       const idempotency = new IdempotencyService(prisma);
       await api.register(executionRoutes, {
         visits: new VisitsService(prisma, audit),
-        reports: new ReportsService(prisma, audit),
+        reports: new ReportsService(prisma, audit, verifications),
         evidence: new EvidenceService(
           prisma,
           new EvidenceStorage(config.EVIDENCE_STORAGE_DIR),

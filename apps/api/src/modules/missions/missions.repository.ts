@@ -36,7 +36,7 @@ export class MissionsRepository {
         scheduledEndAt: true,
         targetType: true,
         targetId: true,
-        missionType: { select: { spontaneousAllowed: true } },
+        missionType: { select: { spontaneousAllowed: true, domain: true } },
       },
     });
   }

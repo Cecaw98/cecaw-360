@@ -7,6 +7,7 @@ import {
   type MissionStatus,
 } from '../enums/index';
 import { paginationQuerySchema } from './common';
+import { counterVerificationContextSchema } from './verifications';
 
 const isoDateTime = z.iso.datetime({ offset: true, error: 'Date et heure invalides.' });
 const reason = z
@@ -227,6 +228,8 @@ export const missionDetailSchema = missionSummarySchema.extend({
     }),
   ),
   duplicateWarnings: z.array(duplicateWarningSchema),
+  /** Mission de contre-vérification : cible et formulaire contrôlés, sans le constat initial. */
+  counterVerification: counterVerificationContextSchema.nullable(),
 });
 export type MissionDetail = z.infer<typeof missionDetailSchema>;
 

@@ -14,6 +14,26 @@ export function requirePermission(resource: PermissionResource, action: Permissi
   };
 }
 
+/**
+ * L'une au moins des permissions suffit pour franchir l'endpoint ; la policy du module décide
+ * ensuite selon l'objet (ex. exécution d'une mission ordinaire ou d'une contre-vérification).
+ */
+export function requireAnyPermission(
+  ...pairs: readonly (readonly [PermissionResource, PermissionAction])[]
+) {
+  return async function authorize(request: FastifyRequest): Promise<void> {
+    if (!request.auth) throw unauthenticated();
+    for (const [resource, action] of pairs) {
+      const scope = grantedScope(request.auth.permissions, resource, action);
+      if (scope) {
+        request.access = { scope };
+        return;
+      }
+    }
+    throw forbidden();
+  };
+}
+
 /** Accès aux informations validées par les preHandlers (authentifié + permission). */
 export function accessOf(request: FastifyRequest): { user: AuthUser; grant: AccessGrant } {
   if (!request.auth || !request.access) throw unauthenticated();

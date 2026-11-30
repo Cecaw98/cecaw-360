@@ -937,7 +937,7 @@ model CounterVerification {
   id                    String                    @id @default(uuid()) @db.Uuid
   originalMissionId     String                    @db.Uuid
   originalReportId      String                    @db.Uuid
-  verificationMissionId String?                   @db.Uuid
+  verificationMissionId String?                   @unique @db.Uuid
   supervisorId          String                    @db.Uuid
   status                CounterVerificationStatus @default(DRAFT)
   findingsJson          Json?
@@ -963,8 +963,11 @@ model VerificationDiscrepancy {
   kind                  DiscrepancyKind
   originalValueJson     Json?
   verifiedValueJson     Json?
-  severity              Severity        @default(LOW)
+  /// Fixée par l'encadrement, jamais déduite (D-022) : vide tant que l'écart n'est pas qualifié.
+  severity              Severity?
   comment               String?
+  qualifiedById         String?         @db.Uuid
+  qualifiedAt           DateTime?       @db.Timestamptz(3)
   actionId              String?         @db.Uuid
 
   counterVerification CounterVerification @relation(fields: [counterVerificationId], references: [id])

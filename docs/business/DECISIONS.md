@@ -31,6 +31,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-021 | Statuts et alertes calculés à la lecture                  | Validée                       | 2026-11-28 |
 | D-022 | Contre-vérification réalisée sur la PWA                   | Validée                       | 2026-11-28 |
 | D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
+| D-024 | Contre-vérification : formulaire composé et droits        | Proposée (à valider)          | 2026-11-30 |
 
 ---
 
@@ -281,3 +282,15 @@ Valeurs et périmètres de démonstration, non homologués.
 - **Scénario 4** : l'agent de recouvrement visite un débiteur **déjà couvert**. Les chiffres restent à 62,5 % / 40 % / 45, ce qui montre l'absence de double comptage.
 - **Reportés à l'étape 5** : recherche transversale (F-021) et import des référentiels (F-024). Les tournées ne sont faites que si le calendrier le permet, sinon reportées à l'étape 5 ou hors MVP.
 - Le nouveau seed impose une réinitialisation de la base DEMO, soumise à l'accord explicite de l'utilisateur.
+
+## D-024 — Contre-vérification : formulaire composé, droits et indépendance
+
+Complète §4.19 et D-022. Choix techniques du lot 4.1, **proposés, à valider**.
+
+- **Formulaire** : `FORM_COUNTER_VERIFICATION` v1 contient les champs communs de visite et les champs propres au contrôleur (lieu conforme, justificatifs consultés, conclusion). À l'exécution, il est **composé** avec la version figée du formulaire du rapport contrôlé : ses champs comparables y sont repris **avec leurs codes d'origine**, en section « Points contrôlés », facultatifs (un point non revérifié apparaît NON_VERIFIABLE). La suite à donner (`nextActions`, `nextActionDueDate`) et les règles transverses de saisie de l'agent ne sont pas reprises. La composition est déterministe, à partir des deux versions figées.
+- **Comparaison** (règle partagée) : CONCORDANT si valeurs identiques ; DIVERGENT si différentes ; NON_VERIFIABLE si le contrôleur n'a pas pu vérifier (vide ou « Non vérifiable ») ; INCOMPLET si le constat initial est vide alors que le contrôleur a constaté. Le texte libre est affiché côte à côte **sans verdict automatique**. Un champ conditionnel affiché d'un seul côté est « sans objet » : l'écart est porté par le champ qui le conditionne. La présence sur le lieu est comparée d'après la distance au même lieu de référence (seuil provisoire de D-005).
+- **Droits** : nouvelle permission `verification:execute` (superviseur, chef d'agence, responsable régional, contrôle et audit). Une mission de contrôle n'est jamais exécutable par un agent terrain, même affecté par erreur ; les superviseurs ne deviennent pas affectables aux missions ordinaires. `verification:review` permet de qualifier les écarts.
+- **Indépendance** : le contrôleur n'est ni l'auteur du rapport contrôlé ni l'agent de la mission d'origine, à la création, à la réaffectation et à la soumission. Sa PWA reçoit la cible, les lieux et le formulaire, **jamais le constat initial**.
+- **Gravité** : vide tant que l'encadrement ne l'a pas fixée (migration : la valeur par défaut LOW est supprimée). Le passage d'un écart à « élevée » notifie le ou les chefs d'agence et le planificateur de la contre-visite (D-021).
+- **Rapport initial** : jamais modifié ; seule sa revue (`verificationStatus`, dimension distincte de D-004) passe à `COUNTER_VERIFIED`. Une contre-vérification soumise et le résultat de sa comparaison sont protégés par des triggers (ni modification, ni suppression).
+- Une seule contre-vérification ouverte à la fois par rapport.

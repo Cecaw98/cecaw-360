@@ -176,6 +176,16 @@ export const reportDetailSchema = z.object({
       uploadedAtServer: z.string(),
     }),
   ),
+  /** Contre-vérifications liées (rapport contrôlé) ou propre contre-vérification (rapport de contrôle). */
+  counterVerifications: z.array(
+    z.object({
+      id: z.uuid(),
+      status: z.enum(['DRAFT', 'SUBMITTED']),
+      overall: z.enum(['CONCORDANT', 'DIVERGENT', 'NON_VERIFIABLE']).nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  isCounterVerification: z.boolean(),
   allowedActions: z.array(z.string()),
 });
 export type ReportDetail = z.infer<typeof reportDetailSchema>;
