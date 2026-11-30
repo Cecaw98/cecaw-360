@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState, Loading } from '@/components/ui/states';
 import { useMission } from '@/features/missions/api';
+import { MissionFollowUp } from '@/features/actions/mission-follow-up';
 import { MissionActions } from '@/features/missions/mission-actions';
 import { MissionStatusBadge } from '@/features/missions/mission-status';
 import { MissionReportLink } from '@/features/reports/mission-report-link';
@@ -73,6 +74,7 @@ export default function MissionDetailPage({ params }: { params: Promise<{ id: st
       </div>
 
       <MissionReportLink missionId={m.id} />
+      <MissionFollowUp mission={m} />
 
       {m.duplicateWarnings.length > 0 && (
         <Alert tone="warning">

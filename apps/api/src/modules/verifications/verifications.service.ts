@@ -562,6 +562,7 @@ export class VerificationsService {
           verifiedDisplay: row.verifiedDisplay,
           severity: d?.severity ?? null,
           comment: d?.comment ?? null,
+          actionId: d?.actionId ?? null,
         };
       }),
       allowedActions: actions,

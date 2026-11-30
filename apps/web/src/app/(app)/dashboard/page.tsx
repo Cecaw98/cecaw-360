@@ -3,6 +3,7 @@
 import { ROLE_LABELS } from '@cecaw/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
+import { AlertsPanel } from '@/features/actions/alerts-panel';
 import { useSession } from '@/features/auth/use-session';
 
 export default function DashboardPage() {
@@ -19,8 +20,10 @@ export default function DashboardPage() {
         </p>
       </div>
 
+      <AlertsPanel />
+
       <Alert tone="info">
-        Les indicateurs K01 à K10 et les tableaux de bord seront disponibles à l’étape 4. Aucun
+        Les indicateurs K01 à K10 et les tableaux de bord arrivent dans la suite de l’étape 4. Aucun
         chiffre n’est affiché tant qu’il n’est pas calculé depuis la base.
       </Alert>
 

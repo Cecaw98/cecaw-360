@@ -88,6 +88,8 @@ export const comparisonRowSchema = z.object({
   verifiedDisplay: z.string(),
   severity: z.enum(SEVERITIES).nullable(),
   comment: z.string().nullable(),
+  /** Action corrective ouverte sur cet écart (lot 4.2). */
+  actionId: z.uuid().nullable(),
 });
 export type ComparisonRowView = z.infer<typeof comparisonRowSchema>;
 

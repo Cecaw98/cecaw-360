@@ -23,6 +23,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select, Textarea } from '@/components/ui/form-controls';
 import { Label } from '@/components/ui/label';
 import { ErrorState, Loading } from '@/components/ui/states';
+import { CreateActionDialog } from '@/features/actions/create-action-dialog';
+import { useSession } from '@/features/auth/use-session';
+import { can } from '@/lib/permissions';
 import {
   KIND_TONE,
   OVERALL_LABELS,
@@ -40,6 +43,9 @@ export default function VerificationPage({ params }: { params: Promise<{ id: str
   const [severity, setSeverity] = useState<Severity>('MEDIUM');
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [corrective, setCorrective] = useState<ComparisonRowView | null>(null);
+  const { data: session } = useSession();
+  const canAct = can(session?.user.permissions ?? [], 'action', 'create', 'AGENCY');
 
   if (cv.isPending) return <Loading />;
   if (cv.isError) return <ErrorState error={cv.error} />;
@@ -229,6 +235,26 @@ export default function VerificationPage({ params }: { params: Promise<{ id: str
                           {!r.severity && needsQualification(r.kind) && !canQualify && (
                             <span className="text-cecaw-gray-700 text-xs">Non qualifié</span>
                           )}
+                          {r.actionId ? (
+                            <Link
+                              href={`/actions/${r.actionId}`}
+                              className="text-cecaw-blue-700 mt-1 block text-xs underline"
+                            >
+                              Voir l’action corrective
+                            </Link>
+                          ) : (
+                            canAct &&
+                            needsQualification(r.kind) && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="mt-1 ml-1"
+                                onClick={() => setCorrective(r)}
+                              >
+                                Action corrective
+                              </Button>
+                            )
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -283,6 +309,17 @@ export default function VerificationPage({ params }: { params: Promise<{ id: str
           Une gravité élevée notifie le chef d’agence. Les constats ne sont pas modifiés.
         </p>
       </ConfirmDialog>
+
+      {corrective && (
+        <CreateActionDialog
+          open
+          onClose={() => setCorrective(null)}
+          agencyId={v.agency.id}
+          origin={{ discrepancy: { verificationId: v.id, fieldCode: corrective.fieldCode } }}
+          title={`Action corrective — ${corrective.label}`}
+          defaultType="CORRECTIVE"
+        />
+      )}
     </div>
   );
 }

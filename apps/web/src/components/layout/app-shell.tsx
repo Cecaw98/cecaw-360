@@ -12,6 +12,7 @@ import { SESSION_KEY } from '@/features/auth/use-session';
 import { api } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { CURRENT_STEP, NAVIGATION } from './navigation';
+import { NotificationsBell } from './notifications-bell';
 
 export function AppShell({ session, children }: { session: AuthSession; children: ReactNode }) {
   const pathname = usePathname();
@@ -92,6 +93,7 @@ export function AppShell({ session, children }: { session: AuthSession; children
               {user.agency ? user.agency.name : 'Périmètre transverse'}
             </span>
             <div className="flex items-center gap-3">
+              <NotificationsBell />
               <div className="text-right text-sm leading-tight">
                 <div className="font-semibold">
                   {user.firstName} {user.lastName}

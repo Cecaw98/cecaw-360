@@ -80,7 +80,14 @@ export const NAVIGATION: NavItem[] = [
     delivered: true,
     requires: { resource: 'verification', action: 'read' },
   },
-  { label: 'Actions à suivre', href: '/actions', icon: ListTodo, availableAtStep: 4 },
+  {
+    label: 'Actions à suivre',
+    href: '/actions',
+    icon: ListTodo,
+    availableAtStep: 4,
+    delivered: true,
+    requires: { resource: 'action', action: 'read' },
+  },
   { label: 'Recouvrement', href: '/recovery', icon: HandCoins, availableAtStep: 4 },
   { label: 'Indicateurs', href: '/dashboard/missions', icon: BarChart3, availableAtStep: 4 },
 ];
