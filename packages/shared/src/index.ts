@@ -17,3 +17,5 @@ export * from './schemas/verifications';
 export * from './workflows/verification';
 export * from './workflows/action';
 export * from './schemas/actions';
+export * from './workflows/recovery';
+export * from './schemas/recovery';

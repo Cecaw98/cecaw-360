@@ -1046,7 +1046,8 @@ model PaymentPromise {
   debtorClientId        String                      @db.Uuid
   loanId                String?                     @db.Uuid
   agencyId              String                      @db.Uuid
-  sourceMissionId       String                      @db.Uuid
+  /// Une promesse au plus par mission (D-026)
+  sourceMissionId       String                      @unique @db.Uuid
   recordedById          String                      @db.Uuid
   declaredAmount        Decimal                     @db.Decimal(18, 2)
   promisedDate          DateTime                    @db.Date

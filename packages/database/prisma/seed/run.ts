@@ -9,6 +9,7 @@ import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
 import { seedVerifications } from './verifications.ts';
 import { seedActions } from './actions.ts';
+import { seedRecovery } from './recovery.ts';
 
 export const SEED_PROFILES: Record<
   'full' | 'small',
@@ -23,7 +24,8 @@ export const SEED_PROFILES: Record<
     futureDays: 14,
   },
   small: {
-    clients: 60,
+    // 150 clients au moins : le jeu de recouvrement exact (120 débiteurs, D-006) s'y applique aussi.
+    clients: 150,
     prospects: 25,
     historyDays: 60,
     perAgentPerDay: 1,
@@ -99,6 +101,19 @@ export async function runSeed(options: {
       v.skipped
         ? '• Contre-vérifications déjà générées.'
         : `✔ ${v.submitted} contre-vérifications réalisées, ${v.pending} à réaliser.`,
+    );
+
+    // Étape 4 (lot 4.3) : portefeuille de recouvrement, jeu pédagogique exact, promesses.
+    const rec = await seedRecovery(
+      prisma,
+      new Rng(Number(process.env.SEED_RANDOM ?? 360) + 6),
+      anchor,
+      { evidenceDays: options.profile === 'full' ? 45 : 15 },
+    );
+    log(
+      rec.skipped
+        ? '• Portefeuille de recouvrement déjà généré.'
+        : `✔ Recouvrement : snapshot du ${rec.snapshotDate}, ${rec.debtors} débiteurs, ${rec.loans} crédits, ${rec.snapshots} lignes de snapshot, ${rec.generatedVisits} visites complémentaires, ${rec.promises} promesses (dont ${rec.verifiedPromises} vérifiées).`,
     );
 
     // Étape 4 (lot 4.2) : actions de suivi, générateur dédié.

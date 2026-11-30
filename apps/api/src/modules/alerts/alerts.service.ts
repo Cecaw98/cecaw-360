@@ -13,10 +13,14 @@ import { thresholdValue } from '../../lib/thresholds.js';
 import type { AuthUser } from '../../types.js';
 import { actionScopeWhere } from '../actions/actions.policy.js';
 import { missionScopeWhere } from '../missions/missions.policy.js';
+import type { RecoveryService } from '../recovery/recovery.service.js';
 import { verificationAgencies } from '../verifications/verifications.policy.js';
 
 export class AlertsService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly recovery?: Pick<RecoveryService, 'dueSoonCount'>,
+  ) {}
 
   async compute(user: AuthUser): Promise<AlertsResponse> {
     const now = new Date();
@@ -90,8 +94,13 @@ export class AlertsService {
       );
     }
 
-    // Promesses de paiement : livrées au lot 4.3. Source absente => « DONNÉES NON DISPONIBLES ».
-    if (grantedScope(user.permissions, 'promise', 'read')) push('PROMISES_DUE_SOON', null, null);
+    // Promesses dont la date approche (D-002 : statut DUE déduit des dates).
+    if (grantedScope(user.permissions, 'promise', 'read'))
+      push(
+        'PROMISES_DUE_SOON',
+        this.recovery ? await this.recovery.dueSoonCount(user) : null,
+        '/recovery?tab=promises&status=DUE',
+      );
 
     return { items, computedAt: now.toISOString() };
   }

@@ -24,6 +24,7 @@ import type { AuthUser } from '../../types.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { canExecuteMission, canOnMission } from '../missions/missions.policy.js';
 import type { ActionsService } from '../actions/actions.service.js';
+import type { RecoveryService } from '../recovery/recovery.service.js';
 import type { VerificationsService } from '../verifications/verifications.service.js';
 import type { Meta } from './visits.service.js';
 
@@ -61,6 +62,7 @@ export class ReportsService {
     private readonly audit: AuditService,
     private readonly verifications?: Pick<VerificationsService, 'recordFindings'>,
     private readonly actions?: Pick<ActionsService, 'createFromReport'>,
+    private readonly recovery?: Pick<RecoveryService, 'createFromReport'>,
   ) {}
 
   // ----------------------------------------------------------------- contrôle d'accès
@@ -407,6 +409,16 @@ export class ReportsService {
           changedById: user.id,
           changedAt: syncedAt,
         },
+      });
+    }
+    // Promesse recueillie (recouvrement) -> PaymentPromise, jamais un paiement (D-002, F-019).
+    if (this.recovery) {
+      await this.recovery.createFromReport(tx, {
+        authorId: user.id,
+        mission: r.mission,
+        domain: r.mission.missionType.domain,
+        payload,
+        meta,
       });
     }
     // Actions à poursuivre du rapport -> action de suivi (D-025), dans la même transaction.

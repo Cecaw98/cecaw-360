@@ -5,6 +5,7 @@ import {
   createPrismaClient,
   loadRootEnv,
   requireEnv,
+  resetTestDatabase,
   type PrismaClient,
 } from '@cecaw/database';
 import { runSeed } from '@cecaw/database/seed';
@@ -22,8 +23,12 @@ export interface TestContext {
   prisma: PrismaClient;
 }
 
-export async function setupTestApp(options: { rateLimit?: boolean } = {}): Promise<TestContext> {
+export async function setupTestApp(
+  options: { rateLimit?: boolean; fresh?: boolean } = {},
+): Promise<TestContext> {
   await assertDatabaseKind(TEST_URL, 'TEST');
+  // Jeu de données neuf (base de test vidée puis regénérée) : pour les chiffres exacts.
+  if (options.fresh) await resetTestDatabase(TEST_URL);
   await runSeed({ url: TEST_URL, profile: 'small', quiet: true });
   const prisma = createPrismaClient(TEST_URL);
   // Base _test uniquement (garde vérifiée ci-dessus) : chaîne d'audit repartant de zéro.

@@ -94,7 +94,10 @@ function fakePayload(
         continue;
       case 'promiseDate':
         if (opts.promise)
-          p[f.code] = new Date(opts.anchor.getTime() + rng.int(-10, 20) * 86_400_000)
+          // Date promise quelques jours après la visite (jamais avant la saisie).
+          p[f.code] = new Date(
+            (opts.recordedAt ?? opts.anchor).getTime() + rng.int(2, 20) * 86_400_000,
+          )
             .toISOString()
             .slice(0, 10);
         continue;
@@ -139,32 +142,17 @@ function fakePayload(
 
 type GpsScenario = 'ON_SITE' | 'NO_GPS' | 'INACCURATE' | 'OFF_SITE';
 
-export async function seedReports(
+export type SeedDoneMission = Prisma.MissionGetPayload<{ include: { missionType: true } }>;
+
+/**
+ * Fabrique de rapports soumis (visite, rapport figé et haché, version, addendum, photo).
+ * Réutilisée par le jeu de recouvrement (lot 4.3) pour générer des visites au résultat imposé.
+ */
+export async function createReportFactory(
   prisma: PrismaClient,
-  rng: Rng,
   anchor: Date,
   options: { evidenceDays: number },
 ) {
-  const done = await prisma.mission.findMany({
-    where: {
-      status: { in: ['REPORT_SUBMITTED', 'CLOSED'] },
-      startedAt: { not: null },
-      completedAt: { not: null },
-      assignedToId: { not: null },
-    },
-    include: { missionType: true },
-    orderBy: { reference: 'asc' },
-  });
-  if (done.length === 0) return { reports: 0, skipped: true };
-  if (
-    await prisma.visit.findUnique({
-      where: { id: seedId('visit', done[0]!.id) },
-      select: { id: true },
-    })
-  ) {
-    return { reports: 0, skipped: true };
-  }
-
   const templates = new Map(
     (await prisma.formTemplate.findMany()).map((t) => [`${t.code}:${t.version}`, t.id]),
   );
@@ -193,7 +181,11 @@ export async function seedReports(
   const evidence: Prisma.EvidenceCreateManyInput[] = [];
   let photoIndex = 0;
 
-  for (const m of done) {
+  async function add(
+    m: SeedDoneMission,
+    rng: Rng,
+    forced: { contactEffective?: boolean; promise?: boolean } = {},
+  ) {
     const typeDef = MISSION_TYPES.find((t) => t.code === m.missionType.code)!;
     const def = getForm(typeDef.formCode, 1)!;
     const agentId = m.assignedToId!;
@@ -245,10 +237,12 @@ export async function seedReports(
     const syncedAt = new Date(receivedAt.getTime() + rng.int(200, 2000));
 
     const isRecovery = typeDef.domain === 'RECOVERY';
-    const contactEffective = isRecovery ? rng.chance(0.65) : undefined;
+    const rolledContact = isRecovery ? rng.chance(0.65) : undefined;
+    const contactEffective =
+      isRecovery && forced.contactEffective !== undefined ? forced.contactEffective : rolledContact;
     const payload = fakePayload(def, rng, {
       contactEffective,
-      promise: contactEffective ? rng.chance(0.4) : false,
+      promise: contactEffective ? (forced.promise ?? rng.chance(0.4)) : false,
       anchor,
       recordedAt,
     });
@@ -405,6 +399,54 @@ export async function seedReports(
       });
     }
   }
+
+  const chunk = async <T>(rows: T[], insert: (part: T[]) => Promise<unknown>) => {
+    for (let i = 0; i < rows.length; i += 500) await insert(rows.slice(i, i + 500));
+  };
+  /** Insère ce qui a été construit (utilisé hors de seedReports). */
+  async function flush() {
+    await chunk(visits, (data) => prisma.visit.createMany({ data, skipDuplicates: true }));
+    await chunk(reports, (data) => prisma.report.createMany({ data, skipDuplicates: true }));
+    await chunk(versions, (data) =>
+      prisma.reportVersion.createMany({ data, skipDuplicates: true }),
+    );
+    await chunk(addenda, (data) =>
+      prisma.reportAddendum.createMany({ data, skipDuplicates: true }),
+    );
+    await chunk(evidence, (data) => prisma.evidence.createMany({ data, skipDuplicates: true }));
+  }
+  return { add, flush, visits, reports, versions, addenda, evidence, templates, agencies };
+}
+
+export async function seedReports(
+  prisma: PrismaClient,
+  rng: Rng,
+  anchor: Date,
+  options: { evidenceDays: number },
+) {
+  const done = await prisma.mission.findMany({
+    where: {
+      status: { in: ['REPORT_SUBMITTED', 'CLOSED'] },
+      startedAt: { not: null },
+      completedAt: { not: null },
+      assignedToId: { not: null },
+    },
+    include: { missionType: true },
+    orderBy: { reference: 'asc' },
+  });
+  if (done.length === 0) return { reports: 0, skipped: true };
+  if (
+    await prisma.visit.findUnique({
+      where: { id: seedId('visit', done[0]!.id) },
+      select: { id: true },
+    })
+  ) {
+    return { reports: 0, skipped: true };
+  }
+
+  const factory = await createReportFactory(prisma, anchor, options);
+  const { visits, reports, versions, addenda, evidence, templates, agencies } = factory;
+  for (const m of done) await factory.add(m, rng);
 
   // Missions du jour déjà démarrées (IN_PROGRESS) avec un brouillon partiel.
   const startOfDay = anchor;

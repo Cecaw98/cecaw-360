@@ -40,6 +40,8 @@ import { ActionsService } from './modules/actions/actions.service.js';
 import { AlertsService } from './modules/alerts/alerts.service.js';
 import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { NotificationsService } from './modules/notifications/notifications.service.js';
+import { recoveryRoutes } from './modules/recovery/recovery.routes.js';
+import { RecoveryService } from './modules/recovery/recovery.service.js';
 import { verificationsRoutes } from './modules/verifications/verifications.routes.js';
 import { VerificationsService } from './modules/verifications/verifications.service.js';
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
@@ -195,13 +197,18 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       });
       const verifications = new VerificationsService(prisma, missionsRepository, audit);
       const actions = new ActionsService(prisma, audit);
+      const recovery = new RecoveryService(prisma, audit);
+      await api.register(recoveryRoutes, {
+        service: recovery,
+        idempotency: new IdempotencyService(prisma),
+      });
       await api.register(actionsRoutes, {
         service: actions,
         idempotency: new IdempotencyService(prisma),
       });
       await api.register(notificationsRoutes, {
         notifications: new NotificationsService(prisma),
-        alerts: new AlertsService(prisma),
+        alerts: new AlertsService(prisma, recovery),
       });
       await api.register(verificationsRoutes, {
         service: verifications,
@@ -211,7 +218,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       const idempotency = new IdempotencyService(prisma);
       await api.register(executionRoutes, {
         visits: new VisitsService(prisma, audit),
-        reports: new ReportsService(prisma, audit, verifications, actions),
+        reports: new ReportsService(prisma, audit, verifications, actions, recovery),
         evidence: new EvidenceService(
           prisma,
           new EvidenceStorage(config.EVIDENCE_STORAGE_DIR),

@@ -178,9 +178,10 @@ const RESPONSABLE_REGIONAL: PermissionCode[] = [
 const RECOUVREMENT: PermissionCode[] = [
   'agency:read:OWN',
   'zone:read:AGENCY',
-  'debtor:read:OWN',
-  'loan:read:OWN',
-  'client:read:OWN',
+  // D-026 : le chargé de recouvrement suit le portefeuille d'impayés de son agence.
+  'debtor:read:AGENCY',
+  'loan:read:AGENCY',
+  'client:read:AGENCY',
   'mission:read:OWN',
   'mission:create:AGENCY',
   'mission:create_spontaneous:OWN',
@@ -193,7 +194,7 @@ const RECOUVREMENT: PermissionCode[] = [
   'report:addendum:OWN',
   'evidence:create:OWN',
   'evidence:read:OWN',
-  'location:read:OWN',
+  'location:read:AGENCY',
   'location:create:OWN',
   'action:create:OWN',
   'action:read:OWN',

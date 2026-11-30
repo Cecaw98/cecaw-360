@@ -353,9 +353,9 @@ describe('Échéances, relances, escalades et réaffectation (F-017)', () => {
     const alerts = (await get(ctx.app, sup01, '/api/v1/alerts')).json();
     const overdue = alerts.items.find((i: { code: string }) => i.code === 'OVERDUE_ACTIONS');
     expect(overdue.count).toBeGreaterThan(0);
-    // Promesses : livrées au lot 4.3, jamais un 0 de remplacement.
+    // Promesses proches de l'échéance : calculées depuis la base (lot 4.3).
     const promises = alerts.items.find((i: { code: string }) => i.code === 'PROMISES_DUE_SOON');
-    expect(promises.count).toBeNull();
+    expect(typeof promises.count).toBe('number');
   });
 
   it('la relance notifie le responsable ; l’escalade notifie le chef d’agence, une seule fois', async () => {

@@ -1,10 +1,11 @@
 // pnpm demo:check — vérifications de la base de démonstration.
 // Étape 1 : garde, migrations, volumes des référentiels, comptes et périmètres explicites.
-// Étape 4 : contre-vérifications. Complété aux étapes suivantes (missions, rapports, KPI K06–K08 = 62,5 % / 40 % / 45, répétabilité).
+// Étape 4 : contre-vérifications, actions, recouvrement (jeu 120 / 75 / 48 / 45 recalculé en SQL).
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { ROLE_CODES, canonicalJson } from '@cecaw/shared';
+import { ROLE_CODES, canonicalJson, coveragePeriod, doualaDayKey } from '@cecaw/shared';
+import { anchorDate } from '../prisma/seed/random.ts';
 import { createPrismaClient } from '../src/index.ts';
 import { findRepoRoot, loadRootEnv, requireEnv } from '../src/env.ts';
 import { assertDatabaseKind } from '../src/guard.ts';
@@ -297,6 +298,78 @@ try {
     'Historique pour chaque action',
     actionsWithoutHistory === 0,
     `${actionsWithoutHistory} sans historique`,
+  );
+
+  // Étape 4, lot 4.3 — jeu de recouvrement (D-006, D-019), recalculé ici par une requête SQL
+  // indépendante de l'API : 120 débiteurs, 75 avec action, 48 contactés, 45 sans action.
+  const referenceDay = doualaDayKey(anchorDate());
+  const period = coveragePeriod(referenceDay);
+  const recovery = await prisma.$queryRaw<
+    { snapshot: Date | null; p: number; a: number; c: number }[]
+  >`
+    WITH last AS (SELECT max("snapshotDate") AS d FROM "DebtorSnapshot"),
+    pop AS (
+      SELECT DISTINCT s."clientId" FROM "DebtorSnapshot" s, last WHERE s."snapshotDate" = last.d
+    ),
+    hits AS (
+      SELECT m."targetId" AS client, bool_or(coalesce(v."contactEffective", false)) AS contact
+      FROM "Report" r
+      JOIN "Mission" m ON m.id = r."missionId"
+      JOIN "MissionType" t ON t.id = m."missionTypeId"
+      LEFT JOIN "Visit" v ON v.id = r."visitId"
+      WHERE r.status = 'SUBMITTED' AND t.domain = 'RECOVERY' AND m."targetType" = 'CLIENT'
+        AND r."submittedAtServer" >= ${new Date(period.from)}
+        AND r."submittedAtServer" < ${new Date(period.to)}
+      GROUP BY m."targetId"
+    )
+    SELECT (SELECT d FROM last) AS snapshot,
+           (SELECT count(*)::int FROM pop) AS p,
+           (SELECT count(*)::int FROM pop JOIN hits h ON h.client = pop."clientId") AS a,
+           (SELECT count(*)::int FROM pop JOIN hits h ON h.client = pop."clientId" AND h.contact) AS c`;
+  const r = recovery[0]!;
+  const pct = (n: number) => (r.p ? `${((n / r.p) * 100).toFixed(1)} %` : '—');
+  const snapshotDay = r.snapshot ? r.snapshot.toISOString().slice(0, 10) : 'aucun';
+  check(`Jeu de recouvrement : 120 débiteurs (snapshot ${snapshotDay})`, r.p === 120, `${r.p}`);
+  check(
+    `Débiteurs avec action, période de 30 j au ${referenceDay} = 75 (62,5 %)`,
+    r.a === 75,
+    `${r.a} (${pct(r.a)})`,
+  );
+  check('Débiteurs effectivement contactés = 48 (40 %)', r.c === 48, `${r.c} (${pct(r.c)})`);
+  check('Débiteurs sans action = 45', r.p - r.a === 45, `${r.p - r.a}`);
+  const multiLoan = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM (
+      SELECT "clientId" FROM "DebtorSnapshot"
+      WHERE "snapshotDate" = (SELECT max("snapshotDate") FROM "DebtorSnapshot")
+      GROUP BY "clientId" HAVING count(*) > 1) x`;
+  check(
+    'Débiteurs à plusieurs crédits (preuve du comptage distinct)',
+    (multiLoan[0]?.n ?? 0) > 0,
+    `${multiLoan[0]?.n ?? 0}`,
+  );
+  const snapshotDates = await prisma.debtorSnapshot.findMany({
+    distinct: ['snapshotDate'],
+    select: { snapshotDate: true },
+  });
+  check('Snapshots mensuels (D-012)', snapshotDates.length === 6, `${snapshotDates.length}`);
+  const byOutcome = await prisma.paymentPromise.groupBy({
+    by: ['verificationOutcome'],
+    _count: true,
+  });
+  check(
+    'Promesses vérifiées et à vérifier (D-002)',
+    byOutcome.some((g) => g.verificationOutcome === null) &&
+      byOutcome.some((g) => g.verificationOutcome === 'HONORED'),
+    byOutcome
+      .map((g) => `${g.verificationOutcome ?? 'sans vérification'} : ${g._count}`)
+      .join(', '),
+  );
+  const promisesSelfVerified = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM "PaymentPromise" WHERE "verifiedById" = "recordedById"`;
+  check(
+    'Aucune promesse vérifiée par son auteur',
+    (promisesSelfVerified[0]?.n ?? 1) === 0,
+    `${promisesSelfVerified[0]?.n ?? '?'} cas`,
   );
 } finally {
   await prisma.$disconnect();
