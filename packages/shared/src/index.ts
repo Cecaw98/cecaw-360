@@ -15,3 +15,5 @@ export * from './schemas/execution';
 export * from './workflows/report-snapshot';
 export * from './schemas/verifications';
 export * from './workflows/verification';
+export * from './workflows/action';
+export * from './schemas/actions';

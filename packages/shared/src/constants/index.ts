@@ -30,6 +30,7 @@ export const THRESHOLD_CODES = [
   'REPORT_SUBMISSION_DEADLINE_MINUTES',
   'PROMISE_DUE_SOON_DAYS',
   'DUPLICATE_WINDOW_DAYS',
+  'DEFAULT_ACTION_DUE_DAYS',
 ] as const;
 export type ThresholdCode = (typeof THRESHOLD_CODES)[number];
 
@@ -81,6 +82,14 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     defaultValue: 3,
     provisional: true,
     decision: 'D-010',
+  },
+  DEFAULT_ACTION_DUE_DAYS: {
+    code: 'DEFAULT_ACTION_DUE_DAYS',
+    label: 'Échéance par défaut d’une action issue d’un rapport sans date indiquée',
+    unit: 'jours',
+    defaultValue: 7,
+    provisional: true,
+    decision: 'D-025',
   },
 });
 

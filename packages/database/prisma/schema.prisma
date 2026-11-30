@@ -998,6 +998,16 @@ model FollowUpAction {
   verifiedById         String?         @db.Uuid
   closureReason        String?
   completionEvidenceId String?         @db.Uuid
+  /// Rapport dont l'action est issue (création automatique, une seule par rapport — D-025)
+  sourceReportId       String?         @unique @db.Uuid
+  startedAt            DateTime?       @db.Timestamptz(3)
+  /// Heure de réalisation saisie sur le terminal ; completedAt en est la valeur retenue (D-025)
+  completedAtDevice    DateTime?       @db.Timestamptz(3)
+  completedReceivedAt  DateTime?       @db.Timestamptz(3)
+  completionNote       String?
+  lastReminderAt       DateTime?       @db.Timestamptz(3)
+  escalatedAt          DateTime?       @db.Timestamptz(3)
+  escalatedById        String?         @db.Uuid
   createdById          String          @db.Uuid
   createdAt            DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
@@ -1016,6 +1026,8 @@ model FollowUpAction {
 model FollowUpActionEvent {
   id          String        @id @default(uuid()) @db.Uuid
   actionId    String        @db.Uuid
+  /// CREATED, STARTED, COMPLETED, VERIFIED, REOPENED, CLOSED, REASSIGNED, RESCHEDULED, REMINDED, ESCALATED, UPDATED
+  kind        String        @default("STATUS")
   fromStatus  ActionStatus?
   toStatus    ActionStatus
   comment     String?

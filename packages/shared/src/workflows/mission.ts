@@ -124,7 +124,7 @@ export function checkMissionTransition(input: {
  * « En retard » n'est pas un statut (D-003) : fin prévue dépassée
  * et mission encore antérieure à la soumission du rapport.
  */
-const LATE_ELIGIBLE: readonly MissionStatus[] = [
+export const LATE_ELIGIBLE: readonly MissionStatus[] = [
   'PLANNED',
   'DECLARED',
   'ASSIGNED',

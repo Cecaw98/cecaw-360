@@ -35,6 +35,11 @@ import { MissionsService } from './modules/missions/missions.service.js';
 import { AuthRepository } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { actionsRoutes } from './modules/actions/actions.routes.js';
+import { ActionsService } from './modules/actions/actions.service.js';
+import { AlertsService } from './modules/alerts/alerts.service.js';
+import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
+import { NotificationsService } from './modules/notifications/notifications.service.js';
 import { verificationsRoutes } from './modules/verifications/verifications.routes.js';
 import { VerificationsService } from './modules/verifications/verifications.service.js';
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
@@ -189,6 +194,15 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         idempotency: new IdempotencyService(prisma),
       });
       const verifications = new VerificationsService(prisma, missionsRepository, audit);
+      const actions = new ActionsService(prisma, audit);
+      await api.register(actionsRoutes, {
+        service: actions,
+        idempotency: new IdempotencyService(prisma),
+      });
+      await api.register(notificationsRoutes, {
+        notifications: new NotificationsService(prisma),
+        alerts: new AlertsService(prisma),
+      });
       await api.register(verificationsRoutes, {
         service: verifications,
         idempotency: new IdempotencyService(prisma),
@@ -197,7 +211,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       const idempotency = new IdempotencyService(prisma);
       await api.register(executionRoutes, {
         visits: new VisitsService(prisma, audit),
-        reports: new ReportsService(prisma, audit, verifications),
+        reports: new ReportsService(prisma, audit, verifications, actions),
         evidence: new EvidenceService(
           prisma,
           new EvidenceStorage(config.EVIDENCE_STORAGE_DIR),
