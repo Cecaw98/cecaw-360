@@ -34,7 +34,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
 | D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
 | D-026 | Recouvrement : période, portefeuille, promesses           | Validée                       | 2026-11-30 |
-| D-027 | Calcul des indicateurs K01 à K10                          | Proposée (à valider)          | 2026-11-30 |
+| D-027 | Calcul des indicateurs K01 à K10                          | Validée                       | 2026-11-30 |
 
 ---
 
@@ -323,7 +323,7 @@ Complète §4.21–4.23, D-002, D-006, D-012 et D-019. Choix du lot 4.3, validé
 
 ## D-027 — Calcul des indicateurs K01 à K10
 
-Complète §4.27–4.29, D-002, D-005, D-019 et D-020. Choix d'interprétation du lot 4.4, **proposés, à valider**.
+Complète §4.27–4.29, D-002, D-005, D-019 et D-020. Choix d'interprétation du lot 4.4, validés par l'utilisateur le 2026-11-30.
 
 - **Période par défaut** : les 30 jours se terminant à la fin du jour courant (Douala), comme la couverture (D-026) ; dates personnalisables. **Périmètre** : agences de `dashboard:read`, intersectées avec l'agence ou la région demandée ; une agence ou une région hors périmètre est refusée (403).
 - **K02** : un rapport attendu dont le délai `REPORT_SUBMISSION_DEADLINE_MINUTES` n'est pas encore écoulé et qui n'est pas reçu n'est **pas encore compté** (ni attendu, ni hors délai) ; le nombre est indiqué en explication. Une fois le délai écoulé sans réception, il compte hors délai (D-005).
