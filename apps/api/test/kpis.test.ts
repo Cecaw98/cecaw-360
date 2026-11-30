@@ -147,7 +147,10 @@ describe('K09 : promesses non honorées, sans jamais déduire un non-paiement', 
   it('ne compte que les promesses échues vérifiées (ni « À VÉRIFIER », ni contestées)', async () => {
     const today = new Date(`${doualaDayKey(new Date())}T00:00:00Z`);
     const promises = await ctx.prisma.paymentPromise.findMany({
-      where: { promisedDate: { gte: from, lt: to < today ? to : today } },
+      // Dates promises = jours calendaires de Douala (bornes en jours, pas en instants).
+      where: {
+        promisedDate: { gte: new Date(`${doualaDayKey(from)}T00:00:00Z`), lt: today },
+      },
       select: { verificationOutcome: true },
     });
     const den = promises.filter(

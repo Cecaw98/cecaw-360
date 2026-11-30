@@ -7,8 +7,14 @@ export { DATABASE_MARKERS, EnvironmentGuardError, assertDatabaseKind } from './g
 export { databaseNameOf, findRepoRoot, loadRootEnv, requireEnv } from './env.ts';
 export { resetTestDatabase } from './reset-test.ts';
 
+/**
+ * Session PostgreSQL en UTC (règle 10) : Prisma transmet les dates des requêtes SQL brutes sans
+ * fuseau, en UTC ; un fuseau de session local (ex. Africa/Lagos) les décalerait d'une heure.
+ */
 export function createPrismaClient(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, options: '-c TimeZone=UTC' }),
+  });
 }
 
 /** Erreurs levées par les triggers de protection (migration protections_append_only). */

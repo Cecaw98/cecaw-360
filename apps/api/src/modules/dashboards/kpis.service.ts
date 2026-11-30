@@ -23,7 +23,7 @@ import { accessibleAgencyIds } from '../../policies/agency-scope.js';
 import type { AuthUser } from '../../types.js';
 import type { RecoveryService } from '../recovery/recovery.service.js';
 
-interface Scope {
+export interface Scope {
   agencyIds: string[];
   regionId: string | null;
   agentId: string | null;
@@ -146,11 +146,7 @@ export class KpisService {
   // ------------------------------------------------------------------ filtres SQL partagés
 
   /** Filtre des missions : périmètre (toujours) + agent, type, domaine (si demandés). */
-  private missionFilter(
-    s: Scope,
-    alias = 'm',
-    agentColumn = Prisma.raw(`${alias}."assignedToId"`),
-  ) {
+  missionFilter(s: Scope, alias = 'm', agentColumn = Prisma.raw(`${alias}."assignedToId"`)) {
     const m = Prisma.raw(alias);
     const parts = [Prisma.sql`${m}."agencyId" = ANY(${s.agencyIds}::uuid[])`];
     if (s.agentId) parts.push(Prisma.sql`${agentColumn} = ${s.agentId}::uuid`);
@@ -294,8 +290,11 @@ export class KpisService {
       }
       // K09 — promesses échues vérifiables (D-002) ; aucune => DONNÉES NON DISPONIBLES.
       case 'K09': {
-        const today = new Date(`${doualaDayKey(s.now)}T00:00:00Z`);
-        const until = s.to < today ? s.to : today;
+        // Dates promises = jours calendaires de Douala : bornes exprimées en jours de Douala.
+        const fromDay = doualaDayKey(s.from);
+        const toDay = doualaDayKey(new Date(s.to.getTime() - 1));
+        const today = doualaDayKey(s.now);
+        const lastDay = toDay < today ? toDay : null;
         const [r] = await this.prisma.$queryRaw<{ num: bigint; den: bigint; pending: bigint }[]>`
           SELECT count(*) FILTER (WHERE p."verificationOutcome" = 'NOT_HONORED') AS num,
                  count(*) FILTER (WHERE p."verificationOutcome" IN ('HONORED', 'PARTIALLY_HONORED', 'NOT_HONORED')) AS den,
@@ -303,7 +302,8 @@ export class KpisService {
           FROM "PaymentPromise" p
           WHERE p."agencyId" = ANY(${s.agencyIds}::uuid[])
             ${s.agentId ? Prisma.sql`AND p."recordedById" = ${s.agentId}::uuid` : Prisma.empty}
-            AND p."promisedDate" >= ${s.from}::date AND p."promisedDate" < ${until}::date`;
+            AND p."promisedDate" >= ${fromDay}::date
+            AND ${lastDay ? Prisma.sql`p."promisedDate" <= ${lastDay}::date` : Prisma.sql`p."promisedDate" < ${today}::date`}`;
         const pending = n(r?.pending);
         const note = pending
           ? `${pending} promesse(s) échue(s) « À VÉRIFIER » exclue(s) : jamais classées non honorées sans vérification.`
