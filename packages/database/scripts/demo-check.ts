@@ -254,6 +254,50 @@ try {
     submittedWithoutFindings === 0,
     `${submittedWithoutFindings} sans comparaison`,
   );
+
+  // Étape 4, lot 4.2 — actions de suivi (§6.5, D-025).
+  const now = new Date();
+  const actionStates = new Map(
+    (await prisma.followUpAction.groupBy({ by: ['status'], _count: true })).map((g) => [
+      g.status,
+      g._count,
+    ]),
+  );
+  for (const s of ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'VERIFIED', 'CLOSED'] as const)
+    check(
+      `Actions au statut ${s} (§6.5)`,
+      (actionStates.get(s) ?? 0) > 0,
+      `${actionStates.get(s) ?? 0}`,
+    );
+  const overdueActions = await prisma.followUpAction.count({
+    where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, dueAt: { lt: now } },
+  });
+  check('Actions échues (§6.5)', overdueActions > 0, `${overdueActions}`);
+  check(
+    'Actions escaladées',
+    (await prisma.followUpAction.count({ where: { escalatedAt: { not: null } } })) > 0,
+    'au moins une',
+  );
+  check(
+    'Actions correctives liées à un écart',
+    (await prisma.verificationDiscrepancy.count({ where: { actionId: { not: null } } })) > 0,
+    'au moins une',
+  );
+  const selfVerified = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n FROM "FollowUpAction" WHERE "verifiedById" = "assignedToId"`;
+  check(
+    'Aucune action vérifiée par son responsable',
+    Number(selfVerified[0]?.n ?? 0) === 0,
+    `${selfVerified[0]?.n ?? 0} cas`,
+  );
+  const actionsWithoutHistory = await prisma.followUpAction.count({
+    where: { history: { none: {} } },
+  });
+  check(
+    'Historique pour chaque action',
+    actionsWithoutHistory === 0,
+    `${actionsWithoutHistory} sans historique`,
+  );
 } finally {
   await prisma.$disconnect();
 }

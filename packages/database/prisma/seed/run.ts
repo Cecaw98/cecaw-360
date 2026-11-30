@@ -8,6 +8,7 @@ import { seedOrganization, seedSecurity, seedThresholds } from './organization.t
 import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
 import { seedVerifications } from './verifications.ts';
+import { seedActions } from './actions.ts';
 
 export const SEED_PROFILES: Record<
   'full' | 'small',
@@ -98,6 +99,18 @@ export async function runSeed(options: {
       v.skipped
         ? '• Contre-vérifications déjà générées.'
         : `✔ ${v.submitted} contre-vérifications réalisées, ${v.pending} à réaliser.`,
+    );
+
+    // Étape 4 (lot 4.2) : actions de suivi, générateur dédié.
+    const act = await seedActions(
+      prisma,
+      new Rng(Number(process.env.SEED_RANDOM ?? 360) + 5),
+      anchor,
+    );
+    log(
+      act.skipped
+        ? '• Actions de suivi déjà générées.'
+        : `✔ ${act.actions} actions de suivi (dont ${act.corrective} correctives, ${act.overdue} échues), ${act.notifications} notifications.`,
     );
   } finally {
     await prisma.$disconnect();

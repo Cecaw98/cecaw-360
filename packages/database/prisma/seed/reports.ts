@@ -58,7 +58,7 @@ const OBSERVATIONS = [
 function fakePayload(
   def: FormDefinition,
   rng: Rng,
-  opts: { contactEffective?: boolean; promise?: boolean; anchor: Date },
+  opts: { contactEffective?: boolean; promise?: boolean; anchor: Date; recordedAt?: Date },
 ) {
   const p: Record<string, unknown> = {};
   for (const f of def.fields) {
@@ -116,7 +116,10 @@ function fakePayload(
         p[f.code] = String(rng.int(5, 300) * 5000);
         break;
       case 'date':
-        p[f.code] = new Date(opts.anchor.getTime() + rng.int(1, 20) * 86_400_000)
+        // Dates « à venir » du formulaire (ex. échéance d'action) : à partir de la saisie.
+        p[f.code] = new Date(
+          (opts.recordedAt ?? opts.anchor).getTime() + rng.int(1, 20) * 86_400_000,
+        )
           .toISOString()
           .slice(0, 10);
         break;
@@ -247,6 +250,7 @@ export async function seedReports(
       contactEffective,
       promise: contactEffective ? rng.chance(0.4) : false,
       anchor,
+      recordedAt,
     });
 
     const coherence = evaluateCoherence({
