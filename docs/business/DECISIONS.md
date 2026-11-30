@@ -34,6 +34,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
 | D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
 | D-026 | Recouvrement : période, portefeuille, promesses           | Validée                       | 2026-11-30 |
+| D-027 | Calcul des indicateurs K01 à K10                          | Proposée (à valider)          | 2026-11-30 |
 
 ---
 
@@ -319,3 +320,18 @@ Complète §4.21–4.23, D-002, D-006, D-012 et D-019. Choix du lot 4.3, validé
 - **Promesses** : une promesse au plus par mission de recouvrement, créée à la soumission du rapport si « promesse recueillie » est cochée, ou par `POST /recovery/promises` pendant ou après la visite. Le crédit retenu est celui du débiteur le plus en retard dans le dernier snapshot. La date promise ne peut pas être passée. La promesse déclarée est figée en base ; seule une première vérification peut être enregistrée.
 - **Vérification manuelle** : le résultat choisi doit être cohérent avec le montant constaté (honorée : montant au moins égal ; partielle : montant non nul et inférieur ; non honorée : montant nul ; contestée : libre). La date constatée n'est ni future, ni antérieure à la promesse.
 - **Données de démonstration** : crédits et 6 arrêtés mensuels fictifs (imports CLOUDBANK fictifs en lecture seule) ; libellés de classement par ancienneté du retard (1–30, 31–90, plus de 90 jours) **fictifs**, non issus d'une règle bancaire ; l'agence AG-06 sans snapshot ; profil de test porté à 150 clients pour reproduire exactement le jeu de D-006.
+
+## D-027 — Calcul des indicateurs K01 à K10
+
+Complète §4.27–4.29, D-002, D-005, D-019 et D-020. Choix d'interprétation du lot 4.4, **proposés, à valider**.
+
+- **Période par défaut** : les 30 jours se terminant à la fin du jour courant (Douala), comme la couverture (D-026) ; dates personnalisables. **Périmètre** : agences de `dashboard:read`, intersectées avec l'agence ou la région demandée ; une agence ou une région hors périmètre est refusée (403).
+- **K02** : un rapport attendu dont le délai `REPORT_SUBMISSION_DEADLINE_MINUTES` n'est pas encore écoulé et qui n'est pas reçu n'est **pas encore compté** (ni attendu, ni hors délai) ; le nombre est indiqué en explication. Une fois le délai écoulé sans réception, il compte hors délai (D-005).
+- **K03** : lieu de référence = celui de la mission, sinon le premier lieu actif géolocalisé de la cible (même règle que la cohérence du rapport), avec son statut de vérification **actuel**. Rapports retenus selon leur réception par le serveur dans la période.
+- **K04** : missions retenues selon leur fin de visite (`completedAt`) dans la période.
+- **K05** : actions dont l'échéance est dans la période et déjà passée ; réalisée dans les délais si l'heure de réalisation retenue (D-025) est au plus tard l'échéance.
+- **K06 à K08** : même calcul que l'écran Recouvrement ; snapshot le plus récent **au plus tard à la fin de la période**. Si aucun débiteur du périmètre ne figure dans le snapshot : « DONNÉES NON DISPONIBLES ». Les filtres agent, type de mission et domaine ne s'y appliquent pas (signalé).
+- **K09** : promesses dont la date promise est dans la période et passée ; dénominateur = vérifiées honorées, partielles ou non honorées. Les **contestées** sont exclues (statut financier non établi), comme les « À VÉRIFIER ». Aucune promesse vérifiable : « DONNÉES NON DISPONIBLES » (D-002).
+- **K10** : rapports reçus dans la période dont la fin de visite est connue ; seuil provisoire `MAX_REPORT_DELAY_MINUTES` affiché.
+- **Filtre agent** : agent affecté (K01, K02, K04), auteur du rapport (K03, K10), responsable de l'action (K05), auteur de la promesse (K09).
+- Le filtre région est disponible dans l'API ; l'écran web filtre par agence.

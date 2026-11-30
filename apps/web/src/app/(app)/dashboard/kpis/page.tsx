@@ -1,0 +1,142 @@
+'use client';
+
+import {
+  DEMO_BANNER_TEXT,
+  DOMAIN_LABELS,
+  MISSION_DOMAINS,
+  doualaDayKey,
+  doualaLocalToIso,
+} from '@cecaw/shared';
+import { useState } from 'react';
+import { Card } from '@/components/ui/card';
+import { Select } from '@/components/ui/form-controls';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ErrorState, Loading, PageHeader } from '@/components/ui/states';
+import { useSession } from '@/features/auth/use-session';
+import { KpiCard, useKpiQuery } from '@/features/kpis/kpi-card';
+import { useAssignableAgents, useMissionTypes } from '@/features/missions/api';
+
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Les dix indicateurs (§4.27), filtrables (§4.29) et toujours restreints au périmètre. */
+export default function KpisPage() {
+  const { data: session } = useSession();
+  const today = doualaDayKey(new Date());
+  const [fromDay, setFromDay] = useState(addDays(today, -29));
+  const [toDay, setToDay] = useState(today);
+  const [agencyId, setAgencyId] = useState('');
+  const [agentId, setAgentId] = useState('');
+  const [missionTypeId, setMissionTypeId] = useState('');
+  const [domain, setDomain] = useState('');
+  const types = useMissionTypes();
+  const agents = useAssignableAgents(agencyId || undefined);
+  const kpis = useKpiQuery({
+    from: doualaLocalToIso(fromDay, '00:00'),
+    to: doualaLocalToIso(addDays(toDay, 1), '00:00'),
+    agencyId,
+    agentId,
+    missionTypeId,
+    domain,
+  });
+  const names = new Map((session?.user.agencyScope ?? []).map((a) => [a.id, a.name]));
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+      <PageHeader
+        title="Indicateurs"
+        description="K01 à K10 calculés depuis la base à chaque consultation, sur votre seul périmètre. Une donnée absente n’est jamais remplacée par zéro."
+      />
+      <p className="bg-cecaw-yellow-50 text-status-warning rounded-md px-3 py-2 text-xs font-semibold">
+        {DEMO_BANNER_TEXT}
+      </p>
+      <Card className="grid gap-3 p-4 md:grid-cols-3 lg:grid-cols-6">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-from">Du</Label>
+          <Input
+            id="kpi-from"
+            type="date"
+            value={fromDay}
+            onChange={(e) => setFromDay(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-to">Au (inclus)</Label>
+          <Input id="kpi-to" type="date" value={toDay} onChange={(e) => setToDay(e.target.value)} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-agency">Agence</Label>
+          <Select
+            id="kpi-agency"
+            value={agencyId}
+            onChange={(e) => {
+              setAgencyId(e.target.value);
+              setAgentId('');
+            }}
+          >
+            <option value="">Tout mon périmètre</option>
+            {session?.user.agencyScope.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-agent">Agent</Label>
+          <Select
+            id="kpi-agent"
+            value={agentId}
+            disabled={!agencyId}
+            onChange={(e) => setAgentId(e.target.value)}
+          >
+            <option value="">{agencyId ? 'Tous les agents' : 'Choisir une agence'}</option>
+            {agents.data?.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.firstName} {a.lastName} ({a.employeeCode})
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-type">Type de mission</Label>
+          <Select
+            id="kpi-type"
+            value={missionTypeId}
+            onChange={(e) => setMissionTypeId(e.target.value)}
+          >
+            <option value="">Tous types</option>
+            {types.data?.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="kpi-domain">Domaine</Label>
+          <Select id="kpi-domain" value={domain} onChange={(e) => setDomain(e.target.value)}>
+            <option value="">Tous domaines</option>
+            {MISSION_DOMAINS.map((d) => (
+              <option key={d} value={d}>
+                {DOMAIN_LABELS[d]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </Card>
+      {kpis.isPending ? (
+        <Loading />
+      ) : kpis.isError ? (
+        <ErrorState error={kpis.error} />
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Indicateurs">
+          {kpis.data.items.map((k) => (
+            <KpiCard key={k.code} kpi={k} agencyNames={names} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

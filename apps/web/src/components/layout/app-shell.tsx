@@ -53,7 +53,10 @@ export function AppShell({ session, children }: { session: AuthSession; children
                 ),
             ).map((item) => {
               const available = item.delivered === true || item.availableAtStep <= CURRENT_STEP;
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              // L'accueil (/dashboard) n'est actif que sur lui-même, pas sur /dashboard/kpis.
+              const active =
+                pathname === item.href ||
+                (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`));
               const Icon = item.icon;
               const classes = cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm',

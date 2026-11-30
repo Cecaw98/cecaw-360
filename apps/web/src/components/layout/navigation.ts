@@ -96,5 +96,12 @@ export const NAVIGATION: NavItem[] = [
     delivered: true,
     requires: { resource: 'debtor', action: 'read' },
   },
-  { label: 'Indicateurs', href: '/dashboard/missions', icon: BarChart3, availableAtStep: 4 },
+  {
+    label: 'Indicateurs',
+    href: '/dashboard/kpis',
+    icon: BarChart3,
+    availableAtStep: 4,
+    delivered: true,
+    requires: { resource: 'dashboard', action: 'read' },
+  },
 ];
