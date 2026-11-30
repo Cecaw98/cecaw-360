@@ -81,11 +81,22 @@ export class RecoveryService {
     );
   }
 
-  private async population(db: Db, agencies: string[], snapshotDate?: string): Promise<Population> {
-    // Snapshot retenu : celui demandé, sinon le plus récent (jamais de mélange de dates, D-019).
+  private async population(
+    db: Db,
+    agencies: string[],
+    snapshotDate?: string,
+    notAfter?: Date,
+  ): Promise<Population> {
+    // Snapshot retenu : celui demandé, sinon le plus récent (au plus tard à la fin de la période
+    // pour les KPI) ; jamais de mélange de dates (D-019).
     const date =
       snapshotDate ??
-      (await db.debtorSnapshot.aggregate({ _max: { snapshotDate: true } }))._max.snapshotDate
+      (
+        await db.debtorSnapshot.aggregate({
+          _max: { snapshotDate: true },
+          ...(notAfter ? { where: { snapshotDate: { lte: notAfter } } } : {}),
+        })
+      )._max.snapshotDate
         ?.toISOString()
         .slice(0, 10) ??
       null;
@@ -160,7 +171,8 @@ export class RecoveryService {
       await this.interventions(this.prisma, [...pop.debtors.keys()], period.from, period.to),
     );
     const total = computeCoverage({
-      population: pop.snapshotDate ? new Set(pop.debtors.keys()) : null,
+      // Aucun débiteur du périmètre dans le snapshot : source absente (règle 8).
+      population: pop.snapshotDate && pop.debtors.size > 0 ? new Set(pop.debtors.keys()) : null,
       attempted,
       contacted,
     });
@@ -193,6 +205,29 @@ export class RecoveryService {
       byAgency,
       computedAt: new Date().toISOString(),
       source: SOURCE_LABEL,
+    };
+  }
+
+  /**
+   * Couverture sur un périmètre déjà autorisé (agences) et une période imposée : réutilisée par
+   * les KPI K06 à K08 pour que les tableaux de bord et l'écran Recouvrement concordent.
+   */
+  async coverageFor(
+    agencies: string[],
+    p: { from: string; to: string; snapshotDate?: string },
+  ): Promise<{ snapshotDate: string | null; coverage: Coverage }> {
+    const pop = await this.population(this.prisma, agencies, p.snapshotDate, new Date(p.to));
+    const { attempted, contacted } = this.sets(
+      await this.interventions(this.prisma, [...pop.debtors.keys()], p.from, p.to),
+    );
+    return {
+      snapshotDate: pop.snapshotDate,
+      coverage: computeCoverage({
+        // Aucun débiteur du périmètre dans le snapshot : source absente (règle 8).
+        population: pop.snapshotDate && pop.debtors.size > 0 ? new Set(pop.debtors.keys()) : null,
+        attempted,
+        contacted,
+      }),
     };
   }
 

@@ -2,6 +2,7 @@
 import {
   ROLE_CODES,
   ROLE_LABELS,
+  KPI_DEFINITIONS,
   ROLE_PERMISSIONS,
   THRESHOLDS,
   THRESHOLD_CODES,
@@ -97,6 +98,26 @@ export async function seedThresholds(prisma: PrismaClient) {
         provisional: true,
       },
       update: {},
+    });
+  }
+}
+
+/** Définitions K01 à K10 (packages/shared) recopiées en base à titre de référentiel affichable. */
+export async function seedKpiDefinitions(prisma: PrismaClient) {
+  for (const k of Object.values(KPI_DEFINITIONS)) {
+    const data = {
+      name: k.name,
+      description: k.formula,
+      numeratorDefinition: k.numeratorDefinition,
+      denominatorDefinition: k.denominatorDefinition,
+      sourceDescription: k.sourceDescription,
+      refreshFrequency: k.refreshFrequency,
+      active: true,
+    };
+    await prisma.kpiDefinition.upsert({
+      where: { code: k.code },
+      create: { id: seedId('kpi', k.code), code: k.code, ...data },
+      update: data,
     });
   }
 }

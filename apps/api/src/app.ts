@@ -40,6 +40,8 @@ import { ActionsService } from './modules/actions/actions.service.js';
 import { AlertsService } from './modules/alerts/alerts.service.js';
 import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { NotificationsService } from './modules/notifications/notifications.service.js';
+import { dashboardsRoutes } from './modules/dashboards/dashboards.routes.js';
+import { KpisService } from './modules/dashboards/kpis.service.js';
 import { recoveryRoutes } from './modules/recovery/recovery.routes.js';
 import { RecoveryService } from './modules/recovery/recovery.service.js';
 import { verificationsRoutes } from './modules/verifications/verifications.routes.js';
@@ -202,6 +204,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         service: recovery,
         idempotency: new IdempotencyService(prisma),
       });
+      await api.register(dashboardsRoutes, { kpis: new KpisService(prisma, recovery) });
       await api.register(actionsRoutes, {
         service: actions,
         idempotency: new IdempotencyService(prisma),

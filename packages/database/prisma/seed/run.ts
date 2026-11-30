@@ -4,7 +4,12 @@ import { requireEnv } from '../../src/env.ts';
 import { type ClientVolumes, seedClients } from './clients.ts';
 import { type MissionVolumes, seedMissionTypes, seedMissions } from './missions.ts';
 import { seedFormTemplates, seedReports } from './reports.ts';
-import { seedOrganization, seedSecurity, seedThresholds } from './organization.ts';
+import {
+  seedKpiDefinitions,
+  seedOrganization,
+  seedSecurity,
+  seedThresholds,
+} from './organization.ts';
 import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
 import { seedVerifications } from './verifications.ts';
@@ -55,6 +60,7 @@ export async function runSeed(options: {
     await seedOrganization(prisma);
     await seedSecurity(prisma);
     await seedThresholds(prisma);
+    await seedKpiDefinitions(prisma);
     log('✔ Organisation, rôles, permissions et seuils provisoires.');
 
     const plan = await seedUsers(prisma, rng, requireEnv('DEMO_PASSWORD'), historyStart);
