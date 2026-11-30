@@ -31,7 +31,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-021 | Statuts et alertes calculés à la lecture                  | Validée                       | 2026-11-28 |
 | D-022 | Contre-vérification réalisée sur la PWA                   | Validée                       | 2026-11-28 |
 | D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
-| D-024 | Contre-vérification : formulaire composé et droits        | Proposée (à valider)          | 2026-11-30 |
+| D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
 
 ---
 
@@ -285,7 +285,7 @@ Valeurs et périmètres de démonstration, non homologués.
 
 ## D-024 — Contre-vérification : formulaire composé, droits et indépendance
 
-Complète §4.19 et D-022. Choix techniques du lot 4.1, **proposés, à valider**.
+Complète §4.19 et D-022. Choix techniques du lot 4.1, validés par l'utilisateur le 2026-11-30.
 
 - **Formulaire** : `FORM_COUNTER_VERIFICATION` v1 contient les champs communs de visite et les champs propres au contrôleur (lieu conforme, justificatifs consultés, conclusion). À l'exécution, il est **composé** avec la version figée du formulaire du rapport contrôlé : ses champs comparables y sont repris **avec leurs codes d'origine**, en section « Points contrôlés », facultatifs (un point non revérifié apparaît NON_VERIFIABLE). La suite à donner (`nextActions`, `nextActionDueDate`) et les règles transverses de saisie de l'agent ne sont pas reprises. La composition est déterministe, à partir des deux versions figées.
 - **Comparaison** (règle partagée) : CONCORDANT si valeurs identiques ; DIVERGENT si différentes ; NON_VERIFIABLE si le contrôleur n'a pas pu vérifier (vide ou « Non vérifiable ») ; INCOMPLET si le constat initial est vide alors que le contrôleur a constaté. Le texte libre est affiché côte à côte **sans verdict automatique**. Un champ conditionnel affiché d'un seul côté est « sans objet » : l'écart est porté par le champ qui le conditionne. La présence sur le lieu est comparée d'après la distance au même lieu de référence (seuil provisoire de D-005).
