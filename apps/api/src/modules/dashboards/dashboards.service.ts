@@ -215,7 +215,11 @@ export class DashboardsService {
 
   // ------------------------------------------------------------------ comparatif des agences
 
-  async agencies(user: AuthUser, q: KpiQuery): Promise<AgenciesDashboard> {
+  async agencies(
+    user: AuthUser,
+    q: KpiQuery,
+    codes: KpiCode[] = ['K01', 'K02', 'K03', 'K05', 'K06', 'K07', 'K10'],
+  ): Promise<AgenciesDashboard> {
     const s = await this.kpis.scopeOf(user, q);
     const agencies = await this.prisma.agency.findMany({
       where: { id: { in: s.agencyIds } },
@@ -228,7 +232,7 @@ export class DashboardsService {
         agency: { id: a.id, name: a.name, regionName: a.region.name },
         kpis: await this.kpis.compute(
           user,
-          this.kpiQuery(q, ['K01', 'K02', 'K03', 'K05', 'K06', 'K07', 'K10'], {
+          this.kpiQuery(q, codes, {
             agencyId: a.id,
             regionId: undefined,
           }),

@@ -43,6 +43,8 @@ import { NotificationsService } from './modules/notifications/notifications.serv
 import { dashboardsRoutes } from './modules/dashboards/dashboards.routes.js';
 import { DashboardsService } from './modules/dashboards/dashboards.service.js';
 import { KpisService } from './modules/dashboards/kpis.service.js';
+import { exportsRoutes } from './modules/exports/exports.routes.js';
+import { ExportsService } from './modules/exports/exports.service.js';
 import { recoveryRoutes } from './modules/recovery/recovery.routes.js';
 import { RecoveryService } from './modules/recovery/recovery.service.js';
 import { verificationsRoutes } from './modules/verifications/verifications.routes.js';
@@ -113,7 +115,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['content-type', CSRF_HEADER, 'idempotency-key', 'x-request-id'],
-    exposedHeaders: ['x-request-id'],
+    exposedHeaders: ['x-request-id', 'content-disposition', 'x-export-rows'],
   });
   await app.register(cookie, { secret: config.COOKIE_SECRET });
   // Photos : une seule par envoi, 5 Mo maximum (D-009) ; au-delà, l'envoi est refusé.
@@ -209,6 +211,16 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       await api.register(dashboardsRoutes, {
         kpis,
         dashboards: new DashboardsService(prisma, kpis, recovery),
+      });
+      await api.register(exportsRoutes, {
+        service: new ExportsService(
+          prisma,
+          missionsRepository,
+          new DashboardsService(prisma, kpis, recovery),
+          recovery,
+          audit,
+          config.APP_MODE === 'DEMO',
+        ),
       });
       await api.register(actionsRoutes, {
         service: actions,
