@@ -32,7 +32,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-022 | Contre-vérification réalisée sur la PWA                   | Validée                       | 2026-11-28 |
 | D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
 | D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
-| D-025 | Actions de suivi : création, cycle de vie, relances       | Proposée (à valider)          | 2026-11-30 |
+| D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
 
 ---
 
@@ -298,7 +298,7 @@ Complète §4.19 et D-022. Choix techniques du lot 4.1, validés par l'utilisate
 
 ## D-025 — Actions de suivi : création, cycle de vie, relances et escalades
 
-Complète §4.20, F-016, F-017 et D-021. Choix du lot 4.2. La création automatique et le hors connexion complet ont été choisis par l'utilisateur le 2026-11-30 ; le reste est **proposé, à valider**.
+Complète §4.20, F-016, F-017 et D-021. Choix du lot 4.2. La création automatique et le hors connexion complet ont été choisis par l'utilisateur le 2026-11-30 ; l'ensemble a été validé par l'utilisateur le 2026-11-30.
 
 - **Création automatique** à la soumission d'un rapport (hors contre-visite) : une action par rapport au plus (idempotente), affectée à l'auteur. Type : la « Prochaine action » de recouvrement (nouvelle visite, relance téléphonique, caution, transmission au chef d'agence), sinon « Suite à donner » si le champ « Actions à poursuivre » est renseigné. Rien pour « Aucune ». Échéance : la date saisie, en fin de journée à Douala, sinon un délai par défaut de **7 jours, provisoire** (`DEFAULT_ACTION_DUE_DAYS`).
 - **Création manuelle** depuis une mission (F-016) ou depuis un écart de contre-vérification (action corrective, une par écart). Un agent ne déclare une action que pour lui-même ; l'encadrement l'affecte à toute personne habilitée de l'agence. L'échéance d'une nouvelle action doit être future.
