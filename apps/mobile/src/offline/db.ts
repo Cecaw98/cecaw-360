@@ -12,6 +12,8 @@ export const OPERATION_TYPES = [
   'VISIT_CHECK_OUT',
   'REPORT_SUBMIT',
   'PROSPECT_CREATE',
+  'ACTION_START',
+  'ACTION_COMPLETE',
 ] as const;
 export type OperationType = (typeof OPERATION_TYPES)[number];
 

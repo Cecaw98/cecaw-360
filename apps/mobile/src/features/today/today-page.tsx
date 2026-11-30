@@ -1,4 +1,6 @@
 import { doualaDayKey, doualaLocalToIso, formatDateDouala } from '@cecaw/shared';
+import { Link } from 'react-router-dom';
+import { useMyActions } from '@/features/actions/api';
 import { MissionCard } from '@/features/missions/mission-card';
 import { useMyMissions } from '@/features/missions/api';
 
@@ -15,6 +17,9 @@ export function TodayPage() {
     to: doualaLocalToIso(tomorrow, '00:00'),
     sort: 'scheduledStartAt:asc',
   });
+  const actions = useMyActions(true);
+  const openActions = actions.data?.items ?? [];
+  const overdueActions = openActions.filter((a) => a.overdue).length;
   const late = useMyMissions({ late: 'true', status: OPEN, sort: 'scheduledStartAt:asc' });
   const lateBefore = (late.data?.items ?? []).filter(
     (m) => m.scheduledStartAt && doualaDayKey(m.scheduledStartAt) < today,
@@ -64,10 +69,19 @@ export function TodayPage() {
           </ul>
         </div>
       )}
-      <p className="text-cecaw-gray-500 text-xs">
-        Le démarrage d’une visite (position GPS ponctuelle, compte rendu, hors connexion) arrive à
-        l’étape 3.
-      </p>
+      {openActions.length > 0 && (
+        <Link
+          to="/actions"
+          className="border-cecaw-gray-300 flex items-center justify-between rounded-lg border bg-white p-3 text-sm"
+        >
+          <span className="font-semibold">Actions à poursuivre : {openActions.length}</span>
+          {overdueActions > 0 && (
+            <span className="text-status-danger rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold">
+              {overdueActions} échue(s)
+            </span>
+          )}
+        </Link>
+      )}
     </section>
   );
 }

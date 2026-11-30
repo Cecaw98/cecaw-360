@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileShell } from '@/components/mobile-shell';
+import { ActionDetailPage } from '@/features/actions/action-detail-page';
+import { ActionsPage } from '@/features/actions/actions-page';
 import { LoginPage } from '@/features/auth/login-page';
 import { useSession } from '@/features/auth/use-session';
 import { MissionDetailPage } from '@/features/missions/mission-detail-page';
@@ -62,6 +64,22 @@ export function App() {
           element={
             <Protected>
               <MissionDetailPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/actions"
+          element={
+            <Protected>
+              <ActionsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/actions/:id"
+          element={
+            <Protected>
+              <ActionDetailPage />
             </Protected>
           }
         />

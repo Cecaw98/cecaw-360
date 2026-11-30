@@ -81,11 +81,12 @@ export function MobileShell({ session, children }: { session: AuthSession; child
       </div>
       <nav
         aria-label="Navigation"
-        className="border-cecaw-gray-300 fixed inset-x-0 bottom-0 grid grid-cols-4 border-t bg-white text-xs font-semibold"
+        className="border-cecaw-gray-300 fixed inset-x-0 bottom-0 grid grid-cols-5 border-t bg-white text-xs font-semibold"
       >
         {[
           ['/today', 'Aujourd’hui'],
           ['/missions', 'Missions'],
+          ['/actions', 'Actions'],
           ['/prospects/new', 'Prospect +'],
           ['/sync', 'Synchro'],
         ].map(([to, label]) => (

@@ -213,4 +213,63 @@ describe('File hors connexion et synchronisation', () => {
     expect(await db.outbox.count()).toBe(0);
     expect(await db.keys.count()).toBe(0);
   });
+
+  it('action démarrée puis réalisée hors ligne : envoyées dans l’ordre, une seule fois (D-025)', async () => {
+    const server = new FakeServer();
+    server.online = false;
+    const start = await enqueue(db, keys, {
+      type: 'ACTION_START',
+      entityLocalId: 'action:a1',
+      label: 'ACT-TEST',
+      method: 'POST',
+      path: '/actions/a1/start',
+      payload: { recordedAtDevice: '2026-12-17T09:00:00.000Z' },
+      recordedAtDevice: '2026-12-17T09:00:00.000Z',
+    });
+    const complete = await enqueue(db, keys, {
+      type: 'ACTION_COMPLETE',
+      entityLocalId: 'action:a1',
+      label: 'ACT-TEST',
+      method: 'POST',
+      path: '/actions/a1/complete',
+      payload: { recordedAtDevice: '2026-12-17T09:30:00.000Z', note: 'Débiteur rappelé.' },
+      dependsOn: [start.opId],
+      recordedAtDevice: '2026-12-17T09:30:00.000Z',
+    });
+    const engine = new SyncEngine(db, keys, server);
+    await engine.sync();
+    expect((await db.outbox.get(complete.opId))!.status).toBe('PENDING_SYNC');
+    server.online = true;
+    server.calls = [];
+    await engine.sync({ force: true });
+    await engine.sync({ force: true });
+    expect(server.calls).toEqual(['/actions/a1/start', '/actions/a1/complete']);
+    expect(server.created.size).toBe(2);
+    const sent = [...server.created.values()].find((c) => c.path.endsWith('/complete'))!;
+    // Heure du terminal capturée à l'action, jamais à l'envoi.
+    expect(sent.body).toMatchObject({ recordedAtDevice: '2026-12-17T09:30:00.000Z' });
+    expect((await db.outbox.get(complete.opId))!.status).toBe('SYNCED');
+  });
+
+  it('une réalisation refusée par le serveur (action réaffectée, close) passe en conflit', async () => {
+    const server = new FakeServer();
+    server.responses.push((path) =>
+      path.endsWith('/complete')
+        ? { ok: false, status: 409, code: 'ILLEGAL_TRANSITION', message: 'l’action est clôturée.' }
+        : null,
+    );
+    const op = await enqueue(db, keys, {
+      type: 'ACTION_COMPLETE',
+      entityLocalId: 'action:a2',
+      label: 'ACT-TEST',
+      method: 'POST',
+      path: '/actions/a2/complete',
+      payload: { recordedAtDevice: '2026-12-17T09:30:00.000Z', note: 'Fait.' },
+      recordedAtDevice: '2026-12-17T09:30:00.000Z',
+    });
+    await new SyncEngine(db, keys, server).sync();
+    const stored = await db.outbox.get(op.opId);
+    expect(stored!.status).toBe('CONFLICT');
+    expect(stored!.lastError).toMatch(/Réalisation de l’action refusée/);
+  });
 });

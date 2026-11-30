@@ -35,6 +35,8 @@ function conflictMessage(op: OutboxOperation, message: string) {
     MISSION_START: 'Démarrage refusé par le serveur',
     REPORT_SUBMIT: 'Soumission refusée par le serveur',
     VISIT_CHECK_OUT: 'Fin de visite refusée par le serveur',
+    ACTION_START: 'Démarrage de l’action refusé par le serveur',
+    ACTION_COMPLETE: 'Réalisation de l’action refusée par le serveur',
   };
   return `${prefix[op.type] ?? 'Conflit'} : ${message}`;
 }

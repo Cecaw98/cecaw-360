@@ -15,6 +15,8 @@ const TYPE_LABELS: Record<string, string> = {
   VISIT_CHECK_OUT: 'Fin de visite',
   REPORT_SUBMIT: 'Soumission du rapport',
   PROSPECT_CREATE: 'Nouveau prospect',
+  ACTION_START: 'Démarrage d’une action',
+  ACTION_COMPLETE: 'Réalisation d’une action',
 };
 
 export function SyncPage() {
