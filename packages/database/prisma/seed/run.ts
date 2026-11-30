@@ -7,6 +7,7 @@ import { seedFormTemplates, seedReports } from './reports.ts';
 import { seedOrganization, seedSecurity, seedThresholds } from './organization.ts';
 import { Rng, addDays, anchorDate } from './random.ts';
 import { seedUsers } from './users.ts';
+import { seedVerifications } from './verifications.ts';
 
 export const SEED_PROFILES: Record<
   'full' | 'small',
@@ -81,6 +82,22 @@ export async function runSeed(options: {
       r.skipped
         ? '• Visites et rapports déjà générés.'
         : `✔ ${r.visits} visites, ${r.reports} rapports (dont ${r.inProgress} brouillons en cours), ${r.addenda} addenda, ${r.evidence} photos fictives.`,
+    );
+
+    // Étape 4 (lot 4.1) : générateur dédié, sans décaler les données précédentes.
+    const v = await seedVerifications(
+      prisma,
+      new Rng(Number(process.env.SEED_RANDOM ?? 360) + 4),
+      anchor,
+      {
+        rate: options.profile === 'full' ? 0.05 : 0.08,
+        pending: options.profile === 'full' ? 8 : 3,
+      },
+    );
+    log(
+      v.skipped
+        ? '• Contre-vérifications déjà générées.'
+        : `✔ ${v.submitted} contre-vérifications réalisées, ${v.pending} à réaliser.`,
     );
   } finally {
     await prisma.$disconnect();

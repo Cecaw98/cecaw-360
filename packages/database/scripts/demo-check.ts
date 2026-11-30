@@ -1,6 +1,6 @@
 // pnpm demo:check — vérifications de la base de démonstration.
 // Étape 1 : garde, migrations, volumes des référentiels, comptes et périmètres explicites.
-// Complété aux étapes suivantes (missions, rapports, KPI K06–K08 = 62,5 % / 40 % / 45, répétabilité).
+// Étape 4 : contre-vérifications. Complété aux étapes suivantes (missions, rapports, KPI K06–K08 = 62,5 % / 40 % / 45, répétabilité).
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -221,6 +221,38 @@ try {
     'Photos présentes en stockage privé et intègres',
     evidence.length > 0 && missingFiles === 0,
     `${evidence.length} photos, ${missingFiles} manquante(s) ou altérée(s)`,
+  );
+
+  // Étape 4, lot 4.1 — contre-vérifications (§6.5, §4.19).
+  const cvs = await prisma.counterVerification.findMany({
+    select: {
+      status: true,
+      supervisorId: true,
+      findingsJson: true,
+      originalReport: { select: { authorId: true } },
+      originalMission: { select: { assignedToId: true } },
+    },
+  });
+  const overallOf = (f: unknown) => (f as { overall?: string } | null)?.overall;
+  const concordant = cvs.filter((c) => overallOf(c.findingsJson) === 'CONCORDANT').length;
+  const divergent = cvs.filter((c) => overallOf(c.findingsJson) === 'DIVERGENT').length;
+  const toDo = cvs.filter((c) => c.status === 'DRAFT').length;
+  check('Contre-vérifications concordantes (§6.5)', concordant > 0, `${concordant}`);
+  check('Contre-vérifications divergentes (§6.5)', divergent > 0, `${divergent}`);
+  check('Contre-visites à réaliser', toDo > 0, `${toDo}`);
+  const selfControl = cvs.filter(
+    (c) =>
+      c.supervisorId === c.originalReport.authorId ||
+      c.supervisorId === c.originalMission.assignedToId,
+  ).length;
+  check('Aucun auto-contrôle (§4.19)', selfControl === 0, `${selfControl} cas`);
+  const submittedWithoutFindings = cvs.filter(
+    (c) => c.status === 'SUBMITTED' && !overallOf(c.findingsJson),
+  ).length;
+  check(
+    'Contre-vérifications soumises avec comparaison',
+    submittedWithoutFindings === 0,
+    `${submittedWithoutFindings} sans comparaison`,
   );
 } finally {
   await prisma.$disconnect();
