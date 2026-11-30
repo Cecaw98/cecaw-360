@@ -1,5 +1,11 @@
-import type { MissionDetail, MissionSummary, Paginated } from '@cecaw/shared';
+import {
+  type MissionDetail,
+  type MissionSummary,
+  type Paginated,
+  grantedScope,
+} from '@cecaw/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from '@/features/auth/use-session';
 import { cachedRequest } from '@/offline/runtime';
 import { api } from '@/services/api';
 
@@ -16,10 +22,20 @@ function toQuery(params: Record<string, string | number | string[] | undefined>)
 /** Hors connexion, les dernières données connues sont servies depuis le cache chiffré (D-016). */
 export type Offline<T> = T & { __offlineSince?: number };
 
+/**
+ * Missions à réaliser par l'utilisateur. L'encadrement lit toutes les missions de son agence :
+ * sur le terrain, il ne voit que celles qui lui sont affectées (ex. contre-vérifications).
+ * Un agent garde sa portée OWN (missions affectées ou déclarées par lui).
+ */
 export function useMyMissions(params: Record<string, string | number | string[] | undefined>) {
-  const path = `/missions${toQuery({ pageSize: 50, ...params })}`;
+  const session = useSession();
+  const user = session.data?.user;
+  const agencyWide = !!user && grantedScope(user.permissions, 'mission', 'read') === 'AGENCY';
+  const full = { pageSize: 50, ...params, ...(agencyWide ? { agentId: user.id } : {}) };
+  const path = `/missions${toQuery(full)}`;
   return useQuery({
-    queryKey: ['my-missions', params],
+    queryKey: ['my-missions', full],
+    enabled: !!user,
     queryFn: () => cachedRequest<Paginated<MissionSummary>>(`missions:${path}`, path),
   });
 }

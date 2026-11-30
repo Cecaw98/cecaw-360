@@ -1,7 +1,14 @@
 // Actions terrain de l'agent. Chacune est d'abord ENREGISTRÉE LOCALEMENT (file chiffrée) avec
 // l'heure du terminal capturée à l'action, puis synchronisée : rien n'est « envoyé » avant la
 // confirmation du serveur.
-import { type FormPayload, MISSION_TYPES, latestForm } from '@cecaw/shared';
+import {
+  type FormPayload,
+  type FormRef,
+  MISSION_TYPES,
+  counterVerificationForm,
+  getForm,
+  latestForm,
+} from '@cecaw/shared';
 import { type CaptureResult, deviceId } from '@/services/device';
 import { open, seal } from './crypto';
 import { type LocalVisit, db, keyProvider } from './db';
@@ -11,16 +18,28 @@ import { requestSync } from './runtime';
 const nowIso = () => new Date().toISOString();
 const offline = () => typeof navigator !== 'undefined' && !navigator.onLine;
 
-export function formFor(missionTypeCode: string) {
+/**
+ * Formulaire de la mission. Pour une contre-vérification, il est composé avec la version figée
+ * du formulaire contrôlé (mêmes codes de champs, D-024) ; sans elle, aucun formulaire.
+ */
+export function formFor(missionTypeCode: string, controlled?: FormRef | null) {
   const code = MISSION_TYPES.find((t) => t.code === missionTypeCode)?.formCode;
-  return code ? latestForm(code) : undefined;
+  const def = code ? latestForm(code) : undefined;
+  if (!def || def.domain !== 'CONTROL') return def;
+  const target = controlled ? getForm(controlled.code, controlled.version) : undefined;
+  return target ? counterVerificationForm(def, target) : undefined;
 }
 
-export async function startVisit(
-  mission: { id: string; reference: string; missionTypeCode: string },
-  capture: CaptureResult,
-) {
-  const form = formFor(mission.missionTypeCode);
+export interface MissionRef {
+  id: string;
+  reference: string;
+  missionTypeCode: string;
+  /** Formulaire du rapport contrôlé (missions de contre-vérification uniquement). */
+  controlledForm?: FormRef | null;
+}
+
+export async function startVisit(mission: MissionRef, capture: CaptureResult) {
+  const form = formFor(mission.missionTypeCode, mission.controlledForm);
   if (!form) throw new Error('Aucun formulaire pour ce type de mission.');
   const startedAtDevice = nowIso();
   const start = await enqueue(db, keyProvider, {
@@ -196,7 +215,7 @@ export async function createProspectOffline(input: {
  * récupère le brouillon et la visite du serveur, et on les inscrit comme déjà synchronisés.
  */
 export async function resumeVisit(
-  mission: { id: string; reference: string; missionTypeCode: string },
+  mission: MissionRef,
   fetchReport: () => Promise<{
     id: string;
     visitId: string | null;
@@ -209,7 +228,7 @@ export async function resumeVisit(
   if (!report || !report.visitId || report.status !== 'DRAFT') {
     throw new Error('Aucun brouillon à reprendre pour cette mission.');
   }
-  const form = formFor(mission.missionTypeCode);
+  const form = formFor(mission.missionTypeCode, mission.controlledForm);
   if (!form) throw new Error('Aucun formulaire pour ce type de mission.');
   const at = report.timestamps.visitStartedAtDevice ?? nowIso();
   const synthetic = (

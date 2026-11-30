@@ -21,7 +21,10 @@ const VERIFICATION: Record<string, string> = {
 export function MissionDetailPage() {
   const { id = '' } = useParams();
   const mission = useMission(id);
-  const target = useTarget(mission.data?.target.type, mission.data?.target.id);
+  // Contre-vérification : la cible à visiter est celle de la mission contrôlée.
+  const control = mission.data?.counterVerification ?? null;
+  const targetRef = control?.controlledTarget ?? mission.data?.target;
+  const target = useTarget(targetRef?.type, targetRef?.id);
   const accept = useAcceptMission(id);
   const localVisit = useLocalVisit(id);
 
@@ -47,7 +50,9 @@ export function MissionDetailPage() {
       </Link>
       <header>
         <p className="text-cecaw-gray-700 font-mono text-xs">{m.reference}</p>
-        <h1 className="text-cecaw-blue-900 text-lg font-bold">{m.target.label}</h1>
+        <h1 className="text-cecaw-blue-900 text-lg font-bold">
+          {control ? control.controlledTarget.label : m.target.label}
+        </h1>
         <p className="text-sm">{m.missionType.name}</p>
         <p className="mt-1 text-sm">
           <span className="font-semibold">
@@ -58,6 +63,22 @@ export function MissionDetailPage() {
           {m.late && <span className="text-status-danger font-semibold"> · en retard</span>}
         </p>
       </header>
+
+      {control && (
+        <section className="border-cecaw-blue-700 bg-cecaw-blue-50 rounded-lg border p-3 text-sm">
+          <h2 className="text-cecaw-blue-900 mb-1 font-semibold">
+            Contre-vérification indépendante
+          </h2>
+          <p>
+            Contrôle de la mission {control.originalMissionReference} ({control.originalMissionType}
+            ).
+          </p>
+          <p className="text-cecaw-gray-700 mt-1">
+            Saisissez vos propres constats. Le constat initial n’est pas affiché, pour garantir
+            l’indépendance du contrôle ; la comparaison est faite après la soumission.
+          </p>
+        </section>
+      )}
 
       <section className="border-cecaw-gray-300 rounded-lg border bg-white p-3 text-sm">
         <h2 className="mb-1 font-semibold">Horaire prévu</h2>

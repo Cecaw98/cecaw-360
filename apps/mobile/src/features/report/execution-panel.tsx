@@ -65,11 +65,13 @@ export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
   const [payload, setPayload] = useState<FormPayload | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const saveTimer = useRef<number | undefined>(undefined);
-  const definition = formFor(mission.missionType.code);
+  const controlledForm = mission.counterVerification?.controlledForm ?? null;
+  const definition = formFor(mission.missionType.code, controlledForm);
   const ref = {
     id: mission.id,
     reference: mission.reference,
     missionTypeCode: mission.missionType.code,
+    controlledForm,
   };
 
   // Brouillon local déchiffré au chargement.
