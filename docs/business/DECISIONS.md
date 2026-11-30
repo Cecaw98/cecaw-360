@@ -33,7 +33,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
 | D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
 | D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
-| D-026 | Recouvrement : période, portefeuille, promesses           | Proposée (à valider)          | 2026-11-30 |
+| D-026 | Recouvrement : période, portefeuille, promesses           | Validée                       | 2026-11-30 |
 
 ---
 
@@ -311,7 +311,7 @@ Complète §4.20, F-016, F-017 et D-021. Choix du lot 4.2. La création automati
 
 ## D-026 — Recouvrement : période, portefeuille, droits et promesses
 
-Complète §4.21–4.23, D-002, D-006, D-012 et D-019. Choix du lot 4.3, **proposés, à valider**.
+Complète §4.21–4.23, D-002, D-006, D-012 et D-019. Choix du lot 4.3, validés par l'utilisateur le 2026-11-30.
 
 - **Période d'analyse** : les 30 jours qui se terminent à la fin du jour de référence (heure de Douala), jour de référence inclus ; par défaut le jour courant. Une intervention est datée par la réception du rapport par le serveur. La date du snapshot et la période sont affichées séparément.
 - **Population** : débiteurs distincts du snapshot le plus récent (ou de celui demandé) dans le périmètre d'agence. Une agence sans débiteur dans le snapshot affiche « DONNÉES NON DISPONIBLES ».
