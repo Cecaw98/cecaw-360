@@ -362,12 +362,16 @@ export class ReportsService {
     });
 
     // Contact (F-018) : tentative et contact effectif portés par la visite (populations A et C).
+    // Une contre-visite n'est pas une intervention de recouvrement : elle ne compte jamais dans
+    // les populations A et C (D-019) ; son constat de contact reste dans le rapport et la comparaison.
+    const counts = r.mission.missionType.domain !== 'CONTROL';
     await tx.visit.update({
       where: { id: r.visit.id },
       data: {
         visitOutcome: typeof payload.visitOutcome === 'string' ? payload.visitOutcome : null,
-        contactAttempted: payload.contactAttempted === true || payload.contactEffective === true,
-        contactEffective: payload.contactEffective === true,
+        contactAttempted:
+          counts && (payload.contactAttempted === true || payload.contactEffective === true),
+        contactEffective: counts && payload.contactEffective === true,
       },
     });
 

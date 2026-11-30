@@ -326,8 +326,9 @@ export async function seedVerifications(
       checkOutAccuracyMeters: capture?.accuracyMeters ?? null,
       checkOutGpsUnavailableReason: capture ? null : 'POSITION_UNAVAILABLE',
       visitOutcome: payload.visitOutcome as string,
-      contactAttempted: payload.contactAttempted === true || payload.contactEffective === true,
-      contactEffective: payload.contactEffective === true,
+      // Jamais comptée dans les populations A et C (D-019) : ce n'est pas une intervention.
+      contactAttempted: false,
+      contactEffective: false,
     });
     const snapshot = buildReportSnapshot({
       reportId,

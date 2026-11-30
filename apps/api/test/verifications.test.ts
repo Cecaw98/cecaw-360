@@ -339,6 +339,10 @@ describe('Réalisation et comparaison des constats (F-015, T06)', () => {
     expect(cv.comparison.every((r: { severity: unknown }) => r.severity === null)).toBe(true);
     expect(cv.toQualify).toBeGreaterThan(0);
     expect(cv.allowedActions).toContain('qualify');
+    // La contre-visite ne compte pas comme intervention de recouvrement (D-019).
+    const visit = await ctx.prisma.visit.findUniqueOrThrow({ where: { missionId: cvMissionId } });
+    expect(visit.contactAttempted).toBe(false);
+    expect(visit.contactEffective).toBe(false);
   });
 
   it('le rapport initial reste intact : même contenu, même empreinte, revue COUNTER_VERIFIED', async () => {
