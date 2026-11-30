@@ -88,6 +88,13 @@ export const NAVIGATION: NavItem[] = [
     delivered: true,
     requires: { resource: 'action', action: 'read' },
   },
-  { label: 'Recouvrement', href: '/recovery', icon: HandCoins, availableAtStep: 4 },
+  {
+    label: 'Recouvrement',
+    href: '/recovery',
+    icon: HandCoins,
+    availableAtStep: 4,
+    delivered: true,
+    requires: { resource: 'debtor', action: 'read' },
+  },
   { label: 'Indicateurs', href: '/dashboard/missions', icon: BarChart3, availableAtStep: 4 },
 ];

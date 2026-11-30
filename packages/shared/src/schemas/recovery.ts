@@ -45,6 +45,8 @@ const coverageCore = z.object({
 
 export const coverageResponseSchema = coverageCore.extend({
   snapshotDate: z.string().nullable(),
+  /** Arrêtés disponibles dans le périmètre, du plus récent au plus ancien. */
+  availableSnapshots: z.array(z.string()),
   period: z.object({ from: z.string(), to: z.string(), days: z.number() }),
   byAgency: z.array(coverageCore.extend({ agency: z.object({ id: z.uuid(), name: z.string() }) })),
   computedAt: z.string(),

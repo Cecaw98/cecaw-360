@@ -33,6 +33,7 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-023 | Périmètre de l'étape 4 et scénario 4 de démonstration     | Validée                       | 2026-11-28 |
 | D-024 | Contre-vérification : formulaire composé et droits        | Validée                       | 2026-11-30 |
 | D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
+| D-026 | Recouvrement : période, portefeuille, promesses           | Proposée (à valider)          | 2026-11-30 |
 
 ---
 
@@ -307,3 +308,14 @@ Complète §4.20, F-016, F-017 et D-021. Choix du lot 4.2. La création automati
 - **Relance** (encadrement) : notifie le responsable. **Escalade** (responsable ou encadrement, motif obligatoire, une seule fois) : priorité « urgente », notifie les chefs d'agence et l'auteur de l'action. La modification (échéance future, responsable, priorité, description) est réservée à l'encadrement, motivée et historisée.
 - **Notifications** : en plus de D-021, la relance et l'escalade sont des événements notifiés. Le texte ne contient que des références, aucune donnée personnelle.
 - **Alertes** (`GET /alerts`) : actions échues, contre-visites à réaliser, missions en retard, rapports non transmis (visite terminée depuis plus de `REPORT_SUBMISSION_DEADLINE_MINUTES`, rapport non reçu), filtrées par périmètre. Les promesses proches de l'échéance arrivent au lot 4.3 et sont d'ici là renvoyées « DONNÉES NON DISPONIBLES ».
+
+## D-026 — Recouvrement : période, portefeuille, droits et promesses
+
+Complète §4.21–4.23, D-002, D-006, D-012 et D-019. Choix du lot 4.3, **proposés, à valider**.
+
+- **Période d'analyse** : les 30 jours qui se terminent à la fin du jour de référence (heure de Douala), jour de référence inclus ; par défaut le jour courant. Une intervention est datée par la réception du rapport par le serveur. La date du snapshot et la période sont affichées séparément.
+- **Population** : débiteurs distincts du snapshot le plus récent (ou de celui demandé) dans le périmètre d'agence. Une agence sans débiteur dans le snapshot affiche « DONNÉES NON DISPONIBLES ».
+- **Droits** : le profil `RECOUVREMENT` lit les débiteurs, crédits, clients et lieux **de son agence** (portée AGENCY au lieu de OWN) : le chargé de recouvrement suit tout le portefeuille d'impayés de l'agence et doit pouvoir consulter la fiche du débiteur qu'il visite. Les vérifications de promesse restent réservées aux profils `RECOUVREMENT` et `CONTROLE_AUDIT`, jamais à l'auteur (D-002).
+- **Promesses** : une promesse au plus par mission de recouvrement, créée à la soumission du rapport si « promesse recueillie » est cochée, ou par `POST /recovery/promises` pendant ou après la visite. Le crédit retenu est celui du débiteur le plus en retard dans le dernier snapshot. La date promise ne peut pas être passée. La promesse déclarée est figée en base ; seule une première vérification peut être enregistrée.
+- **Vérification manuelle** : le résultat choisi doit être cohérent avec le montant constaté (honorée : montant au moins égal ; partielle : montant non nul et inférieur ; non honorée : montant nul ; contestée : libre). La date constatée n'est ni future, ni antérieure à la promesse.
+- **Données de démonstration** : crédits et 6 arrêtés mensuels fictifs (imports CLOUDBANK fictifs en lecture seule) ; libellés de classement par ancienneté du retard (1–30, 31–90, plus de 90 jours) **fictifs**, non issus d'une règle bancaire ; l'agence AG-06 sans snapshot ; profil de test porté à 150 clients pour reproduire exactement le jeu de D-006.

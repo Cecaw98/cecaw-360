@@ -179,9 +179,16 @@ export class RecoveryService {
       });
       return { ...c, agency: a };
     });
+    const available = await this.prisma.debtorSnapshot.findMany({
+      where: { agencyId: { in: agencies } },
+      distinct: ['snapshotDate'],
+      select: { snapshotDate: true },
+      orderBy: { snapshotDate: 'desc' },
+    });
     return {
       ...total,
       snapshotDate: pop.snapshotDate,
+      availableSnapshots: available.map((s) => dayOf(s.snapshotDate)),
       period,
       byAgency,
       computedAt: new Date().toISOString(),

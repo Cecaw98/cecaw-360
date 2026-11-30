@@ -51,7 +51,23 @@ qui ne correspond à aucun abonné réel.
 
 Sur le dernier snapshot : 120 débiteurs éligibles, 75 avec action, 48 contactés, 45 sans action, soit
 **couverture 62,5 % · contact 40 % · sans action 45**. Ces valeurs sont recalculées depuis la base par
-le service KPI ; elles ne figurent que dans ce document et dans les tests.
+l'API (`/recovery/coverage`) ; elles ne figurent que dans ce document, dans les tests et dans
+`pnpm demo:check`, qui les recalcule par une requête SQL indépendante.
+
+- **Période** : les 30 jours qui se terminent à la fin du jour d'ancrage (`DEMO_ANCHOR_DATE`, heure de
+  Douala). Les chiffres exacts valent pour ce jour-là : le lendemain, la période glisse. Le jour J,
+  ancrer la démonstration au 17/12 et réinitialiser la base le matin même ou la veille.
+- **Snapshot** : 6 arrêtés mensuels fictifs (le dernier la veille de l'ancre) ; seul le dernier sert
+  au calcul, jamais un mélange de dates.
+- **Preuves de non double comptage** : 20 débiteurs ont deux crédits, 10 débiteurs ont plusieurs
+  visites dans la période.
+- **Cas limite** : l'agence AG-06 n'a pas de débiteur dans le snapshot ; elle affiche « DONNÉES NON
+  DISPONIBLES ».
+- **Scénario 4** : deux visites de recouvrement sont planifiées le jour d'ancrage pour `REC-01`
+  (9 h et 11 h, Douala) chez des débiteurs déjà contactés. Les réaliser ne change ni la couverture,
+  ni le taux de contact.
+- **Promesses** : environ 60 % des promesses échues ont une vérification enregistrée par un tiers
+  (relevé fictif) ; les autres restent « À VÉRIFIER ».
 
 ## Réinitialiser la démonstration
 
