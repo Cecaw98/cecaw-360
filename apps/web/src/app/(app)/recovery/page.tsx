@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui/sta
 import { useSession } from '@/features/auth/use-session';
 import { can } from '@/lib/permissions';
 import { PromisesPanel } from '@/features/recovery/promises-panel';
+import { ExportButton } from '@/features/exports/download';
 import {
   PROMISE_TONE,
   formatCount,
@@ -72,6 +73,19 @@ function RecoveryView() {
       <PageHeader
         title="Recouvrement"
         description="Couverture des débiteurs en impayé et promesses de paiement. Le module n’encaisse rien et ne modifie aucun solde : les données bancaires sont des imports en lecture seule."
+        actions={
+          can(session?.user.permissions ?? [], 'export', 'create') ? (
+            <ExportButton
+              kind="debtors"
+              label="Exporter les débiteurs (CSV)"
+              query={{
+                agencyId: agencyId || undefined,
+                snapshotDate: snapshotDate || undefined,
+                coverage: coverageFilter || undefined,
+              }}
+            />
+          ) : null
+        }
       />
       <p className="bg-cecaw-yellow-50 text-status-warning rounded-md px-3 py-2 text-xs font-semibold">
         {DEMO_BANNER_TEXT}

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  FileDown,
   FileText,
   HandCoins,
   LayoutDashboard,
@@ -95,6 +96,14 @@ export const NAVIGATION: NavItem[] = [
     availableAtStep: 4,
     delivered: true,
     requires: { resource: 'debtor', action: 'read' },
+  },
+  {
+    label: 'Exports',
+    href: '/exports',
+    icon: FileDown,
+    availableAtStep: 4,
+    delivered: true,
+    requires: { resource: 'export', action: 'create' },
   },
   {
     label: 'Indicateurs',

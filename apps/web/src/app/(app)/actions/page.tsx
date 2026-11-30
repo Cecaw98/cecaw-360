@@ -17,9 +17,14 @@ import { Select } from '@/components/ui/form-controls';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui/states';
 import { ACTION_STATUS_TONE, useActions } from '@/features/actions/api';
+import { useSession } from '@/features/auth/use-session';
+import { ExportButton } from '@/features/exports/download';
+import { can } from '@/lib/permissions';
 
 function ActionsList() {
   const params = useSearchParams();
+  const { data: session } = useSession();
+  const canExport = can(session?.user.permissions ?? [], 'export', 'create');
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [actionType, setType] = useState('');
   const [scope, setScope] = useState<'' | 'mine' | 'escalated'>('');
@@ -42,6 +47,11 @@ function ActionsList() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <PageHeader
+        actions={
+          canExport ? (
+            <ExportButton kind="overdue-actions" label="Exporter les actions échues (CSV)" />
+          ) : null
+        }
         title="Actions à suivre"
         description="Actions consécutives aux missions et aux contre-vérifications de votre périmètre. Une action échue l’est par son échéance : elle n’est jamais réécrite."
       />

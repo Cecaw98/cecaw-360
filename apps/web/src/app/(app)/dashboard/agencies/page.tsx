@@ -15,6 +15,9 @@ import {
   useDashboardFilters,
 } from '@/features/dashboards/dashboard-parts';
 import { kpiDisplay } from '@/features/kpis/kpi-card';
+import { ExportButton } from '@/features/exports/download';
+import { useSession } from '@/features/auth/use-session';
+import { can } from '@/lib/permissions';
 
 const CODES: KpiCode[] = ['K01', 'K02', 'K03', 'K05', 'K06', 'K07', 'K10'];
 
@@ -22,12 +25,22 @@ const CODES: KpiCode[] = ['K01', 'K02', 'K03', 'K05', 'K06', 'K07', 'K10'];
 export default function AgenciesDashboardPage() {
   const f = useDashboardFilters();
   const d = useDashboard<AgenciesDashboard>('/dashboard/agencies', f.query);
+  const { data: session } = useSession();
+  const canExport = can(session?.user.permissions ?? [], 'export', 'create');
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <PageHeader
         title="Comparatif des agences"
         description="Indicateurs par agence de votre périmètre, sur la même période. Une valeur absente n’est jamais remplacée par zéro."
+        actions={
+          canExport ? (
+            <div className="flex gap-2">
+              <ExportButton kind="agency-results" format="csv" query={f.query} />
+              <ExportButton kind="agency-results" format="pdf" query={f.query} />
+            </div>
+          ) : null
+        }
       />
       <p className="bg-cecaw-yellow-50 text-status-warning rounded-md px-3 py-1.5 text-xs font-semibold">
         {DEMO_BANNER_TEXT}
