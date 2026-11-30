@@ -145,6 +145,7 @@ export class RecoveryService {
       },
       select: {
         submittedAtServer: true,
+        authorId: true,
         mission: { select: { targetId: true } },
         visit: { select: { contactEffective: true, checkInAtDevice: true } },
       },
@@ -227,6 +228,79 @@ export class RecoveryService {
         population: pop.snapshotDate && pop.debtors.size > 0 ? new Set(pop.debtors.keys()) : null,
         attempted,
         contacted,
+      }),
+    };
+  }
+
+  /**
+   * Tableau de bord Recouvrement (§4.31) : répartition par agent et tendance hebdomadaire des
+   * interventions chez les débiteurs du snapshot. Un débiteur visité par deux agents compte
+   * pour chacun d'eux : les lignes par agent ne s'additionnent donc pas (signalé à l'écran).
+   */
+  async breakdown(agencies: string[], p: { from: string; to: string; snapshotDate?: string }) {
+    const pop = await this.population(this.prisma, agencies, p.snapshotDate, new Date(p.to));
+    const reports = await this.interventions(this.prisma, [...pop.debtors.keys()], p.from, p.to);
+    const byAgent = new Map<
+      string,
+      { interventions: number; debtors: Set<string>; contacted: Set<string> }
+    >();
+    const weeks = new Map<
+      string,
+      { interventions: number; debtors: Set<string>; contacted: Set<string> }
+    >();
+    const start = Date.parse(p.from);
+    for (const r of reports) {
+      const a = byAgent.get(r.authorId) ?? {
+        interventions: 0,
+        debtors: new Set<string>(),
+        contacted: new Set<string>(),
+      };
+      a.interventions += 1;
+      a.debtors.add(r.mission.targetId);
+      if (r.visit?.contactEffective) a.contacted.add(r.mission.targetId);
+      byAgent.set(r.authorId, a);
+      const week = Math.floor((r.submittedAtServer!.getTime() - start) / (7 * 86_400_000));
+      const key = new Date(start + week * 7 * 86_400_000).toISOString();
+      const w = weeks.get(key) ?? {
+        interventions: 0,
+        debtors: new Set<string>(),
+        contacted: new Set<string>(),
+      };
+      w.interventions += 1;
+      w.debtors.add(r.mission.targetId);
+      if (r.visit?.contactEffective) w.contacted.add(r.mission.targetId);
+      weeks.set(key, w);
+    }
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...byAgent.keys()] } },
+      select: { id: true, firstName: true, lastName: true, employeeCode: true },
+    });
+    const names = new Map(users.map((u) => [u.id, u]));
+    const weekKeys: string[] = [];
+    for (let t = start; t < Date.parse(p.to); t += 7 * 86_400_000)
+      weekKeys.push(new Date(t).toISOString());
+    return {
+      snapshotDate: pop.snapshotDate,
+      byAgent: [...byAgent]
+        .map(([id, a]) => ({
+          agent: {
+            id,
+            name: names.get(id) ? `${names.get(id)!.firstName} ${names.get(id)!.lastName}` : '—',
+            employeeCode: names.get(id)?.employeeCode ?? '—',
+          },
+          interventions: a.interventions,
+          debtorsWithAction: a.debtors.size,
+          debtorsContacted: a.contacted.size,
+        }))
+        .sort((x, y) => y.debtorsWithAction - x.debtorsWithAction),
+      trend: weekKeys.map((k) => {
+        const w = weeks.get(k);
+        return {
+          weekStart: k,
+          interventions: w?.interventions ?? 0,
+          debtorsVisited: w?.debtors.size ?? 0,
+          debtorsContacted: w?.contacted.size ?? 0,
+        };
       }),
     };
   }

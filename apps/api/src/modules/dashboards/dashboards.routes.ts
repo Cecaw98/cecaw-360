@@ -1,12 +1,19 @@
 // Tableaux de bord : indicateurs K01 à K10 (§4.27–4.29, §8). Mêmes droits que les listes :
 // le périmètre d'agence filtre chaque agrégat (règle 1).
-import { kpiQuerySchema, kpiResultSchema } from '@cecaw/shared';
+import {
+  agenciesDashboardSchema,
+  kpiQuerySchema,
+  kpiResultSchema,
+  overviewResponseSchema,
+  recoveryDashboardSchema,
+} from '@cecaw/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { unauthenticated } from '../../lib/errors.js';
 import { errorResponses } from '../../lib/openapi.js';
 import { requirePermission } from '../../middleware/authorize.js';
+import type { DashboardsService } from './dashboards.service.js';
 import type { KpisService } from './kpis.service.js';
 
 const userOf = (r: FastifyRequest) => {
@@ -14,10 +21,10 @@ const userOf = (r: FastifyRequest) => {
   return r.auth;
 };
 
-export const dashboardsRoutes: FastifyPluginAsyncZod<{ kpis: KpisService }> = async (
-  app,
-  { kpis },
-) => {
+export const dashboardsRoutes: FastifyPluginAsyncZod<{
+  kpis: KpisService;
+  dashboards: DashboardsService;
+}> = async (app, { kpis, dashboards }) => {
   app.get(
     '/dashboard/kpis',
     {
@@ -34,5 +41,48 @@ export const dashboardsRoutes: FastifyPluginAsyncZod<{ kpis: KpisService }> = as
       },
     },
     async (request) => ({ items: await kpis.compute(userOf(request), request.query) }),
+  );
+
+  const auth = [app.authenticate, requirePermission('dashboard', 'read')];
+  const tags = ['Tableaux de bord'];
+  app.get(
+    '/dashboard/overview',
+    {
+      preHandler: auth,
+      schema: {
+        tags,
+        summary: 'Tableau de bord Direction (§4.30) : tuiles, KPI, évolution de l’activité',
+        querystring: kpiQuerySchema,
+        response: { 200: overviewResponseSchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    (request) => dashboards.overview(userOf(request), request.query),
+  );
+  app.get(
+    '/dashboard/agencies',
+    {
+      preHandler: auth,
+      schema: {
+        tags,
+        summary: 'Comparatif des agences du périmètre (KPI par agence)',
+        querystring: kpiQuerySchema,
+        response: { 200: agenciesDashboardSchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    (request) => dashboards.agencies(userOf(request), request.query),
+  );
+  app.get(
+    '/dashboard/recovery',
+    {
+      preHandler: auth,
+      schema: {
+        tags,
+        summary:
+          'Tableau de bord Recouvrement (§4.31) : couverture, promesses, répartition par agence et par agent, tendance',
+        querystring: kpiQuerySchema,
+        response: { 200: recoveryDashboardSchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    (request) => dashboards.recoveryDashboard(userOf(request), request.query),
   );
 };

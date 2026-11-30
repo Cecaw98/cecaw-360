@@ -20,3 +20,4 @@ export * from './schemas/actions';
 export * from './workflows/recovery';
 export * from './schemas/recovery';
 export * from './kpis/index';
+export * from './schemas/dashboards';
