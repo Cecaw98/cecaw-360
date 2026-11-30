@@ -18,6 +18,8 @@ import { Select, Textarea } from '@/components/ui/form-controls';
 import { Label } from '@/components/ui/label';
 import { ErrorState, Loading } from '@/components/ui/states';
 import { ReportView, openReportPdf, useReport } from '@/features/reports/report-view';
+import { OVERALL_LABELS, OVERALL_TONE } from '@/features/verifications/api';
+import { CounterVerifyDialog } from '@/features/verifications/counter-verify-dialog';
 import { api } from '@/lib/api';
 
 const REVIEW_LABELS = {
@@ -32,6 +34,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
   const report = useReport(id);
   const qc = useQueryClient();
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [cvOpen, setCvOpen] = useState(false);
   const [outcome, setOutcome] = useState<'REVIEWED' | 'REQUIRES_REVIEW'>('REVIEWED');
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +97,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
               Relire le rapport
             </Button>
           )}
+          {r.allowedActions.includes('counter_verify') && (
+            <Button size="sm" variant="secondary" onClick={() => setCvOpen(true)}>
+              Contre-vérifier
+            </Button>
+          )}
           {r.allowedActions.includes('pdf') && (
             <Button
               size="sm"
@@ -109,8 +117,38 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
         </div>
       </div>
       {r.review.reason && <Alert tone="info">Relecture : {r.review.reason}</Alert>}
+      {r.counterVerifications.length > 0 && (
+        <Alert tone="info">
+          <span className="font-semibold">
+            {r.isCounterVerification
+              ? 'Rapport d’une contre-visite indépendante.'
+              : 'Contre-vérification(s) de ce rapport :'}
+          </span>{' '}
+          {r.counterVerifications.map((c) => (
+            <Link
+              key={c.id}
+              href={`/verifications/${c.id}`}
+              className="text-cecaw-blue-700 mr-2 inline-flex items-center gap-1 underline print:hidden"
+            >
+              {r.isCounterVerification ? 'Voir la comparaison' : 'Comparaison'}
+              <Badge tone={c.overall ? OVERALL_TONE[c.overall] : 'neutral'}>
+                {c.overall ? OVERALL_LABELS[c.overall] : 'À réaliser'}
+              </Badge>
+            </Link>
+          ))}
+        </Alert>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
       <ReportView report={r} />
+
+      {r.allowedActions.includes('counter_verify') && (
+        <CounterVerifyDialog
+          reportId={r.id}
+          missionReference={r.mission.reference}
+          open={cvOpen}
+          onClose={() => setCvOpen(false)}
+        />
+      )}
 
       <ConfirmDialog
         open={reviewOpen}
@@ -128,9 +166,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
             onChange={(e) => setOutcome(e.target.value as typeof outcome)}
           >
             <option value="REVIEWED">Relu, conforme</option>
-            <option value="REQUIRES_REVIEW">
-              À examiner (contre-vérification possible à l’étape 4)
-            </option>
+            <option value="REQUIRES_REVIEW">À examiner</option>
           </Select>
         </div>
         <div className="flex flex-col gap-1.5">

@@ -172,8 +172,9 @@ export function DynamicForm({
   }
   return (
     <div className="flex flex-col gap-5">
-      {sections.map((s) => (
-        <fieldset key={s.name} className="flex flex-col gap-3">
+      {sections.map((s, i) => (
+        // Une même section peut revenir plus loin dans le formulaire : clé par position.
+        <fieldset key={`${i}-${s.name}`} className="flex flex-col gap-3">
           <legend className="text-cecaw-blue-900 mb-1 font-semibold">{s.name}</legend>
           {s.fields.map((f) => (
             <Field

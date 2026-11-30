@@ -172,8 +172,8 @@ export function ReportView({ report }: { report: ReportDetail }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
-          {sections.map((s) => (
-            <section key={s.name}>
+          {sections.map((s, i) => (
+            <section key={`${i}-${s.name}`}>
               <h3 className="text-cecaw-blue-900 mb-1 text-sm font-semibold">{s.name}</h3>
               <dl className="divide-cecaw-gray-100 divide-y text-sm">
                 {s.fields.map((f) => (

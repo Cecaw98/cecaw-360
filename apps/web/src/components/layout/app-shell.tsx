@@ -51,7 +51,7 @@ export function AppShell({ session, children }: { session: AuthSession; children
                   item.requires.scope,
                 ),
             ).map((item) => {
-              const available = item.availableAtStep <= CURRENT_STEP;
+              const available = item.delivered === true || item.availableAtStep <= CURRENT_STEP;
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
               const classes = cn(

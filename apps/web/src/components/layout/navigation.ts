@@ -20,6 +20,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Étape du plan qui livre l'écran ; tant qu'il n'existe pas, le lien est désactivé. */
   availableAtStep: number;
+  /** Écran déjà livré au cours de l'étape en cours (lot terminé). */
+  delivered?: boolean;
   /** Permission nécessaire pour afficher l'entrée (l'API revérifie toujours). */
   requires?: { resource: PermissionResource; action: PermissionAction; scope?: 'AGENCY' };
 }
@@ -70,7 +72,14 @@ export const NAVIGATION: NavItem[] = [
     availableAtStep: 3,
     requires: { resource: 'location', action: 'read' },
   },
-  { label: 'Vérifications', href: '/verifications', icon: ClipboardCheck, availableAtStep: 4 },
+  {
+    label: 'Vérifications',
+    href: '/verifications',
+    icon: ClipboardCheck,
+    availableAtStep: 4,
+    delivered: true,
+    requires: { resource: 'verification', action: 'read' },
+  },
   { label: 'Actions à suivre', href: '/actions', icon: ListTodo, availableAtStep: 4 },
   { label: 'Recouvrement', href: '/recovery', icon: HandCoins, availableAtStep: 4 },
   { label: 'Indicateurs', href: '/dashboard/missions', icon: BarChart3, availableAtStep: 4 },

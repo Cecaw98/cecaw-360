@@ -112,16 +112,42 @@ export default function MissionDetailPage({ params }: { params: Promise<{ id: st
                 {m.missionType.name} ({DOMAIN_LABELS[m.missionType.domain as MissionDomain]})
               </Row>
               <Row label="Cible">
-                {m.target.type === 'CLIENT' ? (
-                  <Link href={`/clients/${m.target.id}`} className="text-cecaw-blue-700 underline">
-                    {m.target.label}
-                  </Link>
+                {m.counterVerification ? (
+                  <>
+                    <Link
+                      href={`/missions/${m.target.id}`}
+                      className="text-cecaw-blue-700 underline"
+                    >
+                      {m.counterVerification.originalMissionReference}
+                    </Link>{' '}
+                    — {m.counterVerification.controlledTarget.label}
+                    <span className="text-cecaw-gray-500 ml-2 text-xs">Mission contrôlée</span>
+                    <div>
+                      <Link
+                        href={`/verifications/${m.counterVerification.verificationId}`}
+                        className="text-cecaw-blue-700 text-xs underline"
+                      >
+                        Voir la contre-vérification
+                      </Link>
+                    </div>
+                  </>
                 ) : (
-                  m.target.label
+                  <>
+                    {m.target.type === 'CLIENT' ? (
+                      <Link
+                        href={`/clients/${m.target.id}`}
+                        className="text-cecaw-blue-700 underline"
+                      >
+                        {m.target.label}
+                      </Link>
+                    ) : (
+                      m.target.label
+                    )}
+                    <span className="text-cecaw-gray-500 ml-2 text-xs">
+                      {m.target.type === 'CLIENT' ? 'Client' : 'Prospect'}
+                    </span>
+                  </>
                 )}
-                <span className="text-cecaw-gray-500 ml-2 text-xs">
-                  {m.target.type === 'CLIENT' ? 'Client' : 'Prospect'}
-                </span>
               </Row>
               <Row label="Agence">
                 {m.agency.name}
