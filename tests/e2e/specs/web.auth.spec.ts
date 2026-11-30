@@ -35,7 +35,7 @@ test.describe('Web — connexion', () => {
     await page.getByRole('button', { name: 'Se connecter' }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole('heading', { name: /Bienvenue/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tableau de bord', exact: true })).toBeVisible();
     await expect(page.getByText('Agence Douala Akwa').first()).toBeVisible();
     await expect(page.getByText('Agence Douala Bonabéri')).toHaveCount(0);
 
@@ -46,7 +46,7 @@ test.describe('Web — connexion', () => {
 
     // Le rechargement conserve la session (cookies), puis la déconnexion la révoque.
     await page.reload();
-    await expect(page.getByRole('heading', { name: /Bienvenue/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tableau de bord', exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Se déconnecter/ }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/dashboard');

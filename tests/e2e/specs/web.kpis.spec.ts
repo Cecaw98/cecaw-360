@@ -18,7 +18,10 @@ test('la Direction consulte les dix indicateurs, calculés depuis la base', asyn
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole('link', { name: 'Indicateurs' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Indicateurs' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Indicateurs' })).toBeVisible();
 
   const cards = page.getByLabel('Indicateurs').locator('[aria-label^="K"]');

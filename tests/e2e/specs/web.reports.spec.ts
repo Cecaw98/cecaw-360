@@ -13,8 +13,11 @@ test.beforeEach(async ({ page }) => {
 test('le chef d’agence consulte un rapport figé : cohérence expliquée, horodatages, empreinte vérifiée', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Rapports' }).click();
-  await expect(page.getByRole('heading', { name: 'Rapports' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Rapports' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Rapports', exact: true })).toBeVisible();
   await page.locator('tbody tr a').first().click();
   await expect(page).toHaveURL(/\/reports\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Soumis — figé')).toBeVisible();
@@ -25,7 +28,10 @@ test('le chef d’agence consulte un rapport figé : cohérence expliquée, horo
 });
 
 test('la page des lieux affiche la carte, la légende et la liste de repli', async ({ page }) => {
-  await page.getByRole('link', { name: 'Lieux' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Lieux' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Lieux' })).toBeVisible();
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect(

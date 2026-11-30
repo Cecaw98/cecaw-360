@@ -20,7 +20,10 @@ test('le contrôle consulte la couverture des débiteurs et vérifie une promess
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole('link', { name: 'Recouvrement' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Recouvrement' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Recouvrement' })).toBeVisible();
 
   const stats = page.getByLabel('Couverture des débiteurs');
