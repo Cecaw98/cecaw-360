@@ -564,6 +564,13 @@ export class ActionsService {
     else if (q.status) filters.push({ status: q.status });
     if (q.dueFrom) filters.push({ dueAt: { gte: new Date(q.dueFrom) } });
     if (q.dueTo) filters.push({ dueAt: { lt: new Date(q.dueTo) } });
+    if (q.q)
+      filters.push({
+        OR: [
+          { reference: { contains: q.q, mode: 'insensitive' } },
+          { description: { contains: q.q, mode: 'insensitive' } },
+        ],
+      });
     const [field, dir] = q.sort.split(':') as ['dueAt' | 'createdAt', 'asc' | 'desc'];
     const where = { AND: filters };
     const [rows, total] = await this.prisma.$transaction([

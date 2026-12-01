@@ -88,6 +88,8 @@ export const actionListQuerySchema = paginationQuerySchema.extend({
   missionId: z.uuid().optional(),
   dueFrom: isoDateTime.optional(),
   dueTo: isoDateTime.optional(),
+  /** Recherche par référence ou description. */
+  q: z.string().trim().max(100).optional(),
   sort: z.enum(['dueAt:asc', 'dueAt:desc', 'createdAt:desc']).default('dueAt:asc'),
 });
 export type ActionListQuery = z.infer<typeof actionListQuerySchema>;

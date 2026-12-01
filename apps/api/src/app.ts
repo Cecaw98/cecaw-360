@@ -51,6 +51,8 @@ import { verificationsRoutes } from './modules/verifications/verifications.route
 import { VerificationsService } from './modules/verifications/verifications.service.js';
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
 import { organizationsRoutes } from './modules/organizations/organizations.routes.js';
+import { searchRoutes } from './modules/search/search.routes.js';
+import { SearchService } from './modules/search/search.service.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
 import authentication, { CSRF_HEADER } from './plugins/authentication.js';
 import './types.js';
@@ -196,8 +198,9 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         service: new OrganizationsService(new OrganizationsRepository(prisma)),
       });
       const missionsRepository = new MissionsRepository(prisma);
+      const missions = new MissionsService(missionsRepository, audit);
       await api.register(missionsRoutes, {
-        service: new MissionsService(missionsRepository, audit),
+        service: missions,
         idempotency: new IdempotencyService(prisma),
       });
       const verifications = new VerificationsService(prisma, missionsRepository, audit);
@@ -234,7 +237,12 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         service: verifications,
         idempotency: new IdempotencyService(prisma),
       });
-      await api.register(clientsRoutes, { service: new ClientsService(prisma) });
+      const clients = new ClientsService(prisma);
+      const field = new FieldService(prisma, audit);
+      await api.register(clientsRoutes, { service: clients });
+      await api.register(searchRoutes, {
+        service: new SearchService(prisma, missions, clients, field, actions, audit),
+      });
       const idempotency = new IdempotencyService(prisma);
       await api.register(executionRoutes, {
         visits: new VisitsService(prisma, audit),
@@ -244,7 +252,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
           new EvidenceStorage(config.EVIDENCE_STORAGE_DIR),
           audit,
         ),
-        field: new FieldService(prisma, audit),
+        field,
         idempotency,
       });
     },

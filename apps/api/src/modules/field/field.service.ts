@@ -327,6 +327,7 @@ export class FieldService {
       ownerType?: string;
       ownerId?: string;
       withCoordinates?: boolean;
+      q?: string;
     },
   ) {
     const scope = grantedScope(user.permissions, 'location', 'read');
@@ -347,6 +348,16 @@ export class FieldService {
         : {}),
       ...(q.ownerId ? { ownerId: q.ownerId } : {}),
       ...(q.withCoordinates ? { latitude: { not: null }, longitude: { not: null } } : {}),
+      ...(q.q
+        ? {
+            OR: [
+              { addressText: { contains: q.q, mode: 'insensitive' as const } },
+              { neighborhood: { contains: q.q, mode: 'insensitive' as const } },
+              { city: { contains: q.q, mode: 'insensitive' as const } },
+              { description: { contains: q.q, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
     };
     if (scope === 'OWN') {
       const [clients, prospects] = await Promise.all([
@@ -452,4 +463,6 @@ export const locationListQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => v === 'true'),
+  /** Recherche par adresse, quartier, ville ou description. */
+  q: z.string().trim().max(100).optional(),
 });

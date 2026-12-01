@@ -22,3 +22,4 @@ export * from './schemas/recovery';
 export * from './kpis/index';
 export * from './schemas/dashboards';
 export * from './schemas/exports';
+export * from './schemas/search';
