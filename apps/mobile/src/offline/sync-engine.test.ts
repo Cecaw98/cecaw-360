@@ -272,4 +272,27 @@ describe('File hors connexion et synchronisation', () => {
     expect(stored!.status).toBe('CONFLICT');
     expect(stored!.lastError).toMatch(/Réalisation de l’action refusée/);
   });
+
+  it('une opération mise en file pendant une synchronisation est envoyée sans attendre la suivante', async () => {
+    // Défaut constaté le 01/12 (scénario 4) : la soumission ajoutée pendant l'envoi de la fin de
+    // visite restait « en attente » jusqu'au passage périodique (60 s), alors que le réseau est là.
+    const server = new FakeServer();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const send = server.send.bind(server);
+    server.send = async (op, path, body) => {
+      if (path === '/missions/m1/start') await gate;
+      return send(op, path, body);
+    };
+    await startOp('m1');
+    const engine = new SyncEngine(db, keys, server);
+    const first = engine.sync();
+    await new Promise((r) => setTimeout(r, 20)); // la première synchronisation est en cours
+    const late = await startOp('m2');
+    const second = engine.sync(); // déclenchée par la mise en file
+    release();
+    await Promise.all([first, second]);
+    expect((await db.outbox.get(late.opId))!.status).toBe('SYNCED');
+    expect(server.calls).toEqual(['/missions/m1/start', '/missions/m2/start']);
+  });
 });

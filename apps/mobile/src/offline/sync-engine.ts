@@ -51,13 +51,36 @@ export class SyncEngine {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** Une seule synchronisation à la fois ; un nouvel appel rejoint celle en cours. */
+  /**
+   * Une seule synchronisation à la fois. Un appel pendant une synchronisation en cours demande un
+   * nouveau passage dès la fin de celle-ci : le passage en cours lit la file à son démarrage et
+   * ignorerait sinon l'opération qui vient d'être mise en file (elle aurait attendu le passage
+   * périodique). La promesse rendue ne se résout qu'après ce nouveau passage.
+   */
   sync(options: { force?: boolean } = {}): Promise<SyncReport> {
-    this.running ??= this.run(options.force ?? false).finally(() => {
+    const force = options.force ?? false;
+    if (this.running) {
+      this.rerun = true;
+      this.rerunForce ||= force;
+      return this.running;
+    }
+    this.running = (async () => {
+      let report = await this.run(force);
+      while (this.rerun) {
+        const again = this.rerunForce;
+        this.rerun = false;
+        this.rerunForce = false;
+        report = await this.run(again);
+      }
+      return report;
+    })().finally(() => {
       this.running = null;
     });
     return this.running;
   }
+
+  private rerun = false;
+  private rerunForce = false;
 
   private async run(force: boolean): Promise<SyncReport> {
     const report: SyncReport = {
