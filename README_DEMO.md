@@ -3,6 +3,13 @@
 > Toutes les données sont **fictives** et générées par le seed. Aucune donnée réelle de client CECAW.
 > Le bandeau « DÉMONSTRATION — DONNÉES FICTIVES » est affiché sur le web et le mobile.
 
+## Scénario du 17 décembre
+
+Le déroulé détaillé (comptes, étapes, messages, chiffres attendus, préparation et plan de repli) est
+dans [`docs/demo/SCENARIO_17_DECEMBRE.md`](docs/demo/SCENARIO_17_DECEMBRE.md). Il est rejoué
+automatiquement par `pnpm test:e2e:demo` (base de test), qui régénère les captures de repli dans
+`tests/e2e/demo/screenshots/`.
+
 ## Mot de passe des comptes de démonstration
 
 Tous les comptes de démonstration partagent le mot de passe défini dans la variable

@@ -39,3 +39,6 @@ next-env.d.ts
 # Rapports Playwright
 tests/e2e/playwright-report/
 tests/e2e/test-results/
+
+# Captures du scénario du 17/12 (régénérées à chaque exécution)
+tests/e2e/demo/screenshots/

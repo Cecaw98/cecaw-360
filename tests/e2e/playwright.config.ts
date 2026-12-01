@@ -24,15 +24,21 @@ export default defineConfig({
     timezoneId: 'Africa/Douala',
   },
   projects: [
-    { name: 'cross', testMatch: /cross\..*\.spec\.ts/ },
+    // Scénario du 17 décembre : joué en premier, sur la base fraîchement ensemencée, pour que les
+    // chiffres pédagogiques (62,5 % / 40 % / 45) soient exacts. Les autres projets en dépendent ;
+    // `--no-deps` permet de lancer un projet seul.
+    { name: 'demo', testDir: './demo', testMatch: /.*\.spec\.ts/ },
+    { name: 'cross', testMatch: /cross\..*\.spec\.ts/, dependencies: ['demo'] },
     {
       name: 'web',
       testMatch: /web\..*\.spec\.ts/,
+      dependencies: ['demo'],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3000' },
     },
     {
       name: 'mobile',
       testMatch: /mobile\..*\.spec\.ts/,
+      dependencies: ['demo'],
       // Smartphone Android modeste (petite résolution).
       use: {
         ...devices['Galaxy S9+'],
