@@ -1,0 +1,4 @@
+# DONNEES FICTIVES
+identifiant_credit;montant_impaye;jours_retard;classification
+CB-IMP-CR-0001;187500.00;42;Retard 31-90 j (libellé fictif)
+CB-IMP-CR-0003;410000.00;95;Retard > 90 j (libellé fictif)

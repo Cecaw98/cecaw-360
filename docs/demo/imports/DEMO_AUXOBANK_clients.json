@@ -1,0 +1,13 @@
+{
+  "donnees_fictives": true,
+  "lignes": [
+    {
+      "identifiant_client": "AX-IMP-000001",
+      "code_agence": "AG-04",
+      "nom": "NANA Josiane",
+      "type_client": "PARTICULIER",
+      "telephone": "+237 000 200 001",
+      "statut": "ACTIF"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileDown,
   FileText,
+  FileUp,
   HandCoins,
   LayoutDashboard,
   ListTodo,
@@ -27,7 +28,7 @@ export interface NavItem {
   requires?: { resource: PermissionResource; action: PermissionAction; scope?: 'AGENCY' };
 }
 
-export const CURRENT_STEP = 3;
+export const CURRENT_STEP = 5;
 
 export const NAVIGATION: NavItem[] = [
   { label: 'Accueil', href: '/dashboard', icon: LayoutDashboard, availableAtStep: 1 },
@@ -112,5 +113,12 @@ export const NAVIGATION: NavItem[] = [
     availableAtStep: 4,
     delivered: true,
     requires: { resource: 'dashboard', action: 'read' },
+  },
+  {
+    label: 'Imports',
+    href: '/imports',
+    icon: FileUp,
+    availableAtStep: 5,
+    requires: { resource: 'import', action: 'read' },
   },
 ];
