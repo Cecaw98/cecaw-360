@@ -62,6 +62,10 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 - Journaux techniques (pino) : cookies, en-têtes d'autorisation et CSRF, mots de passe masqués ; le
   corps des requêtes n'est pas journalisé. Vérifié : ni mot de passe ni cookie dans le journal d'un
   démarrage réel.
+- Étape 5 (D-028) : la chaîne de requête des URL est masquée dans les journaux techniques
+  (`/api/v1/search?[masqué]`). Elle peut contenir un texte recherché ou un filtre nominatif ; avant ce
+  correctif, les filtres `?q=` des listes de clients et de prospects étaient journalisés en clair.
+  Vérifié sur une requête réelle. La recherche est auditée (`SEARCH_PERFORMED`) sans le texte saisi.
 - Les échecs de connexion sont audités avec un motif (`BAD_PASSWORD`, `LOCKED`…) mais sans l'identifiant
   saisi ni le mot de passe.
 

@@ -2,6 +2,7 @@
 // d'agence et propriété objet par objet, cohérence avec les listes, audit sans le texte saisi.
 import { SEARCH_MAX_PER_CATEGORY } from '@cecaw/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pathWithoutQuery } from '../src/lib/log-serializers.js';
 import { get, login, setupTestApp, teardown, type Session, type TestContext } from './helpers.js';
 
 let ctx: TestContext;
@@ -140,5 +141,12 @@ describe('T10 — recherche transversale', () => {
     });
     expect(ev.afterJson).toMatchObject({ missions: 0, clients: 0 });
     expect(JSON.stringify({ ...ev, sequence: String(ev.sequence) })).not.toContain(marker);
+  });
+});
+
+describe('journaux techniques (règle 12)', () => {
+  it('le texte recherché ne figure jamais dans l’URL journalisée', () => {
+    expect(pathWithoutQuery('/api/v1/search?q=Ngono%20Marie')).toBe('/api/v1/search?[masqué]');
+    expect(pathWithoutQuery('/api/v1/missions/abc')).toBe('/api/v1/missions/abc');
   });
 });

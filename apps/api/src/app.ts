@@ -51,6 +51,7 @@ import { verificationsRoutes } from './modules/verifications/verifications.route
 import { VerificationsService } from './modules/verifications/verifications.service.js';
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
 import { organizationsRoutes } from './modules/organizations/organizations.routes.js';
+import { serializeRequestForLog } from './lib/log-serializers.js';
 import { searchRoutes } from './modules/search/search.routes.js';
 import { SearchService } from './modules/search/search.service.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
@@ -85,6 +86,8 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
               ],
               censor: '[masqué]',
             },
+            // Chemin sans chaîne de requête (texte recherché, filtres nominatifs).
+            serializers: { req: serializeRequestForLog },
           },
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
