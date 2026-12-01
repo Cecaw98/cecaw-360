@@ -26,6 +26,7 @@ export const PROTECTION_ERROR_PREFIXES = [
   'CECAW360_DISCREPANCY_FROZEN',
   'CECAW360_ACTION_KEPT',
   'CECAW360_PROMISE_KEPT',
+  'CECAW360_IMPORT_REJECT_KEPT',
 ] as const;
 
 export function isProtectionViolation(error: unknown): boolean {

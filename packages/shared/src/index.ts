@@ -23,3 +23,5 @@ export * from './kpis/index';
 export * from './schemas/dashboards';
 export * from './schemas/exports';
 export * from './schemas/search';
+export * from './imports/contract';
+export * from './schemas/imports';

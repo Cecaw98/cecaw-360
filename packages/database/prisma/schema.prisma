@@ -1127,16 +1127,19 @@ model ImportBatch {
 }
 
 model ImportReject {
-  id            String @id @default(uuid()) @db.Uuid
-  importBatchId String @db.Uuid
+  id            String  @id @default(uuid()) @db.Uuid
+  importBatchId String  @db.Uuid
   rowNumber     Int
   errorCode     String
   errorMessage  String
   payloadJson   Json?
+  /// Agence de la ligne quand elle est identifiable : le rejet n'est montré que dans ce périmètre
+  agencyId      String? @db.Uuid
 
   importBatch ImportBatch @relation(fields: [importBatchId], references: [id])
 
   @@index([importBatchId])
+  @@index([agencyId])
 }
 
 model KpiDefinition {

@@ -209,6 +209,8 @@ const RECOUVREMENT: PermissionCode[] = [
 const CONTROLE_AUDIT: PermissionCode[] = [
   ...AGENCY_READ,
   'audit:read:AGENCY',
+  // D-029 : consultation des imports et de leurs rejets (périmètre d'agence).
+  'import:read:AGENCY',
   'verification:create:AGENCY',
   'verification:execute:AGENCY',
   'verification:review:AGENCY',
@@ -244,6 +246,8 @@ const ADMIN_FONCTIONNEL: PermissionCode[] = [
   'threshold:read:GLOBAL',
   'threshold:manage:GLOBAL',
   'role:read:GLOBAL',
+  // D-029 : consultation des imports et de leurs rejets (périmètre d'agence).
+  'import:read:AGENCY',
 ];
 
 // §5.2 : l'administrateur IT ne peut pas modifier les rapports métier — aucune permission report:*.
