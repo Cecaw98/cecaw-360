@@ -281,3 +281,101 @@ Entrées ajoutées à la fin de chaque étape. Les entrées précédentes ne son
 - tournées.
 
 Calendrier : étape 3 close dix jours avant l'échéance du 08/12 ; aucun scénario du 17/12 n'est menacé.
+
+## Compte rendu — Étape 4 : Vérification, actions et tableaux de bord
+
+Clôture le 01/12/2026, sept jours avant l'échéance du 08/12. Lots 4.1 à 4.6 (commits `fad2fb4` à `2cd7870`) ; validation (lot 4.7).
+
+**Fichiers créés / modifiés** : 131 fichiers depuis le début de l'étape (15 659 lignes ajoutées, 248 supprimées). Principaux :
+
+- `packages/shared` : règles de contre-vérification et de comparaison des constats, cycle de vie des actions, promesses (D-002), couverture des débiteurs, définitions et calcul des KPI, permissions `export:create`, schémas Zod ;
+- `packages/database` : 3 migrations (`counter_verification_qualification`, `follow_up_actions`, `payment_promises`), seed (contre-vérifications, actions, jeu de recouvrement, promesses), `demo:check` étendu ;
+- `apps/api/src/modules` : `verifications`, `actions`, `notifications`, `recovery`, `dashboards` (KPI, Direction, comparatif, Recouvrement), `exports` ;
+- `apps/web/src/features` : `verifications`, `actions`, `recovery`, `dashboards` (indicateurs, Direction, Recouvrement), page Exports ;
+- `apps/mobile/src` : contre-vérification et actions hors connexion ;
+- `tests/e2e/specs` : `cross.t06-counter-verification`, `cross.t07-actions`, `web.recovery`, `web.kpis`, `web.dashboards`, `web.exports` ;
+- `docs/business/DECISIONS.md` (D-024 à D-027), `TRACEABILITY_MATRIX.md`, `RECETTE_MVP.md`.
+
+**Modules réalisés** :
+
+- Contre-vérification indépendante sur la PWA (D-022, D-024) : contrôleur habilité et distinct de l'agent, constat initial masqué, comparaison champ par champ, écarts, gravité fixée par l'encadrement, rapport initial inchangé.
+- Actions de suivi (D-025) : création depuis un rapport ou un écart, échéances, statut « échue » déduit à la lecture, relances, escalades, vérification par l'encadrement uniquement, réalisation hors connexion ; notifications internes sans donnée personnelle.
+- Recouvrement (D-026) : promesses jamais assimilées à un paiement (`PENDING_VERIFICATION` sans rapprochement), couverture des débiteurs en distinct sur un snapshot, tentative comptée dans A et non dans C.
+- K01 à K10 calculés en SQL depuis la base (D-027), états « NON CALCULABLE » et « DONNÉES NON DISPONIBLES ».
+- Tableaux de bord Direction et Recouvrement, comparatif des agences, vues par agent, filtres de période.
+- Exports CSV et PDF (planning, actions échues, résultats par agence, débiteurs), filtrés par périmètre, avec les mentions du §4.32 et journalisés (`EXPORT_GENERATED`).
+
+**Commandes exécutées** (racine, le 01/12/2026, résultats observés) :
+
+| Commande                         | Résultat                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | OK                                                                              |
+| `pnpm lint` / `pnpm typecheck`   | 6/6 tâches OK                                                                   |
+| `pnpm test --force`              | 4/4 tâches OK — shared 68, mobile 11, database 23, api 146                      |
+| `pnpm build`                     | 4/4 tâches OK                                                                   |
+| `pnpm db:migrate` (DEMO)         | 8 migrations, « No pending migrations »                                         |
+| `pnpm test:e2e`                  | 19/19 (1,2 min)                                                                 |
+| `pnpm demo:check`                | tous les contrôles satisfaits (3 919 empreintes vérifiées, 290 photos intègres) |
+
+PostgreSQL local sur le port 5432 (Docker absent du poste, comme aux étapes précédentes).
+
+**Résultats des tests** : 267 passés / 0 échoué / 0 ignoré (248 Vitest + 19 Playwright).
+
+**Critères d'acceptation** (§7, étape 4) :
+
+| Critère                            | État | Preuve                                                                                                                 |
+| ---------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| Contre-visite indépendante         | ✅   | `verifications.test.ts` (auto-contrôle refusé, contrôleur habilité) ; E2E T06 ; `demo:check` « aucun auto-contrôle »   |
+| Rapport initial conservé           | ✅   | `verifications.test.ts` (rapport inchangé, empreinte re-vérifiée) ; triggers (`database.test.ts`)                      |
+| Écarts visibles                    | ✅   | `verifications.test.ts` (écarts calculés) ; E2E T06 (comparaison affichée sur le web)                                  |
+| Action créée                       | ✅   | `actions.test.ts` (création idempotente, depuis un rapport ou un écart) ; E2E T07                                      |
+| Action échue visible               | ✅   | `actions.test.ts` (« échue » déduite) ; export « actions échues » (`exports.test.ts`) ; `demo:check` (312 échues)      |
+| Promesse sans paiement non validée | ✅   | `recovery.test.ts` (« À VÉRIFIER » sans vérification, auteur et superviseur ne peuvent pas la vérifier) ; E2E recovery |
+| Débiteur compté une seule fois     | ✅   | `recovery.test.ts` (deux crédits, visites multiples, nouvelle visite sans effet) ; `demo:check` (20 multi-crédits)     |
+| KPI recalculés depuis la base      | ✅   | `kpis.test.ts` (K01–K10 en SQL, états non calculables) ; `demo:check` : 120 / 75 / 48 / 45 → 62,5 % / 40 % / 45        |
+| Filtrage par agence                | ✅   | `kpis.test.ts`, `dashboards.test.ts` (périmètre, somme des agences = total), T12                                       |
+| Export conforme aux permissions    | ✅   | `exports.test.ts` (contenu limité à l'agence, agence hors périmètre et profil sans export refusés) ; E2E exports       |
+
+Jeu pédagogique de recouvrement : 120 éligibles, 75 avec action (62,5 %), 48 contactés (40 %), 45 sans action, recalculés par `demo:check` sur la base DEMO et par `recovery.test.ts` sur un jeu neuf. Le scénario 4 (visite d'un débiteur déjà couvert sans changer les chiffres, D-023) est couvert par `recovery.test.ts`.
+
+**Garde-fous métier** :
+
+- Conformes :
+  - GPS ponctuel uniquement (la seule occurrence de `watchPosition` est le commentaire qui l'interdit) ;
+  - aucune qualification de fraude ;
+  - aucune suppression en cascade dans le schéma ;
+  - constat initial jamais écrasé, pas d'auto-contrôle ;
+  - promesse distincte du paiement ;
+  - débiteurs en distinct sur un snapshot ;
+  - KPI sans 0 de remplacement : le `?? 0` des services ne porte que sur les résultats de `COUNT` ; un dénominateur nul donne « NON CALCULABLE » et une source absente « DONNÉES NON DISPONIBLES » (testés) ;
+  - périmètre d'agence appliqué aux agrégats et exports ;
+  - exports journalisés.
+- Non conformes restants : aucun.
+
+**Recette** : T06, T07, T08, T09 et T12 sont PASSED. T10 (recherche) et T11 (import) restent NOT_STARTED : ils sont reportés à l'étape 5 (D-023).
+
+**Anomalies restantes** :
+
+1. **Les chiffres de démonstration dépendent de la date du seed** (D-007) : la période de 30 jours glisse. La base DEMO actuelle est juste au 01/12, mais les actions du jeu de recouvrement sortiront progressivement de la fenêtre. Il faudra relancer `pnpm db:reset:demo` puis `pnpm db:seed` (avec accord explicite) la veille ou le matin du 17/12, ou fixer `DEMO_ANCHOR_DATE`. Point à intégrer à la répétition (`cecaw-repetition-demo`).
+2. Pendant l'E2E, l'API émet un avertissement `pg` de dépréciation (« client.query() when the client is already executing a query »). Il est sans effet aujourd'hui, mais il faudra le traiter avant une montée vers `pg@9`.
+3. Les tournées ne sont pas livrées et sont reportées (D-023).
+4. Recherche transversale (F-021) et import des référentiels (F-024) : reportés à l'étape 5 (D-023). F-023 (écran d'administration) est toujours IN_PROGRESS.
+5. Le dossier vide `C:\c` reste à supprimer à la main.
+
+**Décisions techniques** :
+
+- D-024 à D-027 consignées et validées.
+- Statuts « échue » et alertes calculés à la lecture (D-021), jamais stockés.
+- `createPrismaClient` force `TimeZone=UTC` : sans cela, les bornes de période des requêtes SQL brutes étaient décalées d'une heure (commit `7b62e53`).
+- Une contre-visite ne compte jamais dans les populations A et C (D-019, commit `5cdd642`).
+
+**Prochaine étape** : étape 5 (seed, tests, recette et livraison) :
+
+- recherche transversale (F-021, T10) et import contrôlé (F-024, T11) ;
+- tournées si le calendrier le permet ;
+- optimisation Android et petite résolution ;
+- documentation de déploiement, guide utilisateur et guide DBA ;
+- script de démonstration et répétition, avec réinitialisation de la base DEMO proche du 17/12 ;
+- rapport final de livraison.
+
+Calendrier : aucun des scénarios du 17/12 n'est menacé.
