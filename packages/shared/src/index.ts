@@ -25,3 +25,4 @@ export * from './schemas/exports';
 export * from './schemas/search';
 export * from './imports/contract';
 export * from './schemas/imports';
+export * from './schemas/admin';

@@ -94,7 +94,7 @@ export function post(
     payload?: unknown;
     csrf?: boolean;
     headers?: Record<string, string>;
-    method?: 'POST' | 'PATCH';
+    method?: 'POST' | 'PATCH' | 'PUT';
   } = {},
 ) {
   return app.inject({

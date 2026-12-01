@@ -52,6 +52,10 @@ import { VerificationsService } from './modules/verifications/verifications.serv
 import { OrganizationsRepository } from './modules/organizations/organizations.repository.js';
 import { organizationsRoutes } from './modules/organizations/organizations.routes.js';
 import { serializeRequestForLog } from './lib/log-serializers.js';
+import { AuditReadService } from './modules/audit/audit-read.service.js';
+import { auditRoutes } from './modules/audit/audit.routes.js';
+import { userAdminRoutes } from './modules/user-admin/user-admin.routes.js';
+import { UserAdminService } from './modules/user-admin/user-admin.service.js';
 import { importsRoutes } from './modules/imports/imports.routes.js';
 import { ImportsService } from './modules/imports/imports.service.js';
 import { searchRoutes } from './modules/search/search.routes.js';
@@ -245,6 +249,8 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       const clients = new ClientsService(prisma);
       const field = new FieldService(prisma, audit);
       await api.register(clientsRoutes, { service: clients });
+      await api.register(userAdminRoutes, { service: new UserAdminService(prisma, audit) });
+      await api.register(auditRoutes, { service: new AuditReadService(prisma, audit) });
       await api.register(importsRoutes, {
         service: new ImportsService(prisma, audit, config.APP_MODE === 'DEMO'),
       });
