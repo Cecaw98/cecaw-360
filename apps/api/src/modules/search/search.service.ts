@@ -89,6 +89,8 @@ export class SearchService {
             label: `${m.reference} — ${m.title}`,
             detail: `${m.missionType.name} · ${m.target.label}`,
             agency: m.agency.name,
+            reference: m.reference,
+            owner: null,
           })),
         };
       }
@@ -102,6 +104,8 @@ export class SearchService {
             label: c.displayName,
             detail: `Client ${c.sourceSystem} ${c.sourceClientId}`,
             agency: c.agency.name,
+            reference: null,
+            owner: null,
           })),
         };
       }
@@ -115,6 +119,8 @@ export class SearchService {
             label: p.businessName ?? `${p.lastName} ${p.firstName}`,
             detail: `Prospect ${p.reference}${p.activity ? ` · ${p.activity}` : ''}`,
             agency: p.agency.name,
+            reference: p.reference,
+            owner: null,
           })),
         };
       }
@@ -129,6 +135,11 @@ export class SearchService {
             label: [l.addressText, l.neighborhood, l.city].filter(Boolean).join(', ') || '—',
             detail: `Lieu de ${l.ownerLabel}`,
             agency: agencies.get(l.agencyId) ?? '—',
+            reference: null,
+            owner:
+              l.ownerType === 'CLIENT' || l.ownerType === 'PROSPECT'
+                ? { type: l.ownerType, id: l.ownerId, label: l.ownerLabel }
+                : null,
           })),
         };
       }
@@ -145,6 +156,8 @@ export class SearchService {
             label: a.reference,
             detail: shorten(a.description),
             agency: a.agency.name,
+            reference: a.reference,
+            owner: null,
           })),
         };
       }

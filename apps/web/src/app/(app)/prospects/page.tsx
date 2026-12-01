@@ -2,7 +2,8 @@
 
 import { PROSPECT_STATUSES, type Paginated, type ProspectStatus } from '@cecaw/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/form-controls';
@@ -34,8 +35,9 @@ interface ProspectRow {
   agency: { name: string };
 }
 
-export default function ProspectsPage() {
-  const [q, setQ] = useState('');
+function ProspectsList() {
+  // ?q= : lien depuis la recherche transversale.
+  const [q, setQ] = useState(useSearchParams().get('q') ?? '');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const prospects = useQuery({
@@ -49,10 +51,7 @@ export default function ProspectsPage() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <PageHeader
-        title="Prospects"
-        description="Prospects de votre périmètre. La saisie terrain d’un prospect arrive à l’étape 3."
-      />
+      <PageHeader title="Prospects" description="Prospects de votre périmètre." />
       <div className="grid gap-3 md:grid-cols-3">
         <Input
           className="md:col-span-2"
@@ -136,5 +135,13 @@ export default function ProspectsPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function ProspectsPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ProspectsList />
+    </Suspense>
   );
 }

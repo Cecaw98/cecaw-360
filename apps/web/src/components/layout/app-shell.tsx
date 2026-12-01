@@ -9,6 +9,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SESSION_KEY } from '@/features/auth/use-session';
+import { SearchBox } from '@/features/search/search-box';
 import { api } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { CURRENT_STEP, NAVIGATION } from './navigation';
@@ -20,6 +21,10 @@ export function AppShell({ session, children }: { session: AuthSession; children
   const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState(false);
   const { user } = session;
+  // Affichage seulement : l'API applique les droits de chaque catégorie (D-028).
+  const canSearch = (['mission', 'client', 'prospect', 'location', 'action'] as const).some((r) =>
+    can(user.permissions, r, 'read'),
+  );
 
   async function logout() {
     setLeaving(true);
@@ -92,9 +97,14 @@ export function AppShell({ session, children }: { session: AuthSession; children
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="border-cecaw-gray-300 flex h-14 items-center justify-between border-b bg-white px-4 md:px-6">
             <span className="text-cecaw-blue-900 font-semibold md:hidden">{PRODUCT_NAME}</span>
-            <span className="text-cecaw-gray-700 hidden text-sm md:block">
+            <span className="text-cecaw-gray-700 hidden text-sm lg:block">
               {user.agency ? user.agency.name : 'Périmètre transverse'}
             </span>
+            {canSearch && (
+              <div className="hidden flex-1 justify-center px-4 md:flex">
+                <SearchBox />
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <NotificationsBell />
               <div className="text-right text-sm leading-tight">

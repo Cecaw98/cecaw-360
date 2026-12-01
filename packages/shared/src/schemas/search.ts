@@ -30,6 +30,12 @@ export const searchHitSchema = z.object({
   /** Précision affichée sous le libellé (statut, propriétaire, échéance…). */
   detail: z.string(),
   agency: z.string(),
+  /** Référence métier (mission, prospect, action), pour un lien filtré. */
+  reference: z.string().nullable(),
+  /** Propriétaire d'un lieu : le lien mène à sa fiche. */
+  owner: z
+    .object({ type: z.enum(['CLIENT', 'PROSPECT']), id: z.uuid(), label: z.string() })
+    .nullable(),
 });
 export type SearchHit = z.infer<typeof searchHitSchema>;
 
