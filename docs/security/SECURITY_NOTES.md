@@ -121,4 +121,4 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 
 ## 11. À traiter aux étapes suivantes
 
-Contrôle des exports CSV/PDF selon le périmètre (étape 4) ; revue OWASP ASVS / MASVS des points pertinents (étape 5).
+Contrôles réalisés à l'étape 5 (en-têtes, cookies, CORS, dépendances, revue statique) et points restant avant la production (Content-Security-Policy, documentation OpenAPI exposée, changement de mot de passe, revue ASVS / MASVS par un tiers) : voir `docs/testing/CONTROLES_QUALITE.md` §3.
