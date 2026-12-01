@@ -35,6 +35,11 @@ Les valeurs marquées **provisoires** sont des valeurs de démonstration, non ho
 | D-025 | Actions de suivi : création, cycle de vie, relances       | Validée                       | 2026-11-30 |
 | D-026 | Recouvrement : période, portefeuille, promesses           | Validée                       | 2026-11-30 |
 | D-027 | Calcul des indicateurs K01 à K10                          | Validée                       | 2026-11-30 |
+| D-028 | Recherche transversale                                    | Validée                       | 2026-12-01 |
+| D-029 | Import contrôlé des référentiels                          | Validée                       | 2026-12-01 |
+| D-030 | Administration minimale et journal d'audit                | Validée                       | 2026-12-01 |
+| D-031 | Tournées hors MVP ; écrans du §4.25 par renvoi            | Validée                       | 2026-12-01 |
+| D-032 | Ancrage des dates le jour de la démonstration             | Validée                       | 2026-12-01 |
 
 ---
 
@@ -335,3 +340,46 @@ Complète §4.27–4.29, D-002, D-005, D-019 et D-020. Choix d'interprétation d
 - **K10** : rapports reçus dans la période dont la fin de visite est connue ; seuil provisoire `MAX_REPORT_DELAY_MINUTES` affiché.
 - **Filtre agent** : agent affecté (K01, K02, K04), auteur du rapport (K03, K10), responsable de l'action (K05), auteur de la promesse (K09).
 - Le filtre région est disponible dans l'API ; l'écran web filtre par agence.
+
+## D-028 — Recherche transversale
+
+Complète F-021 et T10. Plan de l'étape 5 validé par l'utilisateur le 2026-12-01.
+
+- **Canal** : application web uniquement ; la PWA n'a pas de recherche transversale.
+- **Portée** : missions, personnes (clients et prospects), lieux et actions. Au moins 2 caractères ; au plus 10 résultats par catégorie.
+- **Droits** : chaque résultat est filtré objet par objet selon les mêmes règles que la liste correspondante (périmètre d'agence, affectation). Aucun résultat hors périmètre, pas même un compteur.
+- **Audit** : la recherche est journalisée (acteur, horodatage, nombre de résultats) **sans le texte recherché**, qui peut contenir un nom.
+
+## D-029 — Import contrôlé des référentiels
+
+Complète F-024, T11, §1.6 et §3.12. Plan de l'étape 5 validé par l'utilisateur le 2026-12-01.
+
+- **Contrat de données** : propre à CECAW 360, aux noms de colonnes neutres, documenté dans `docs/database/MAPPING_CLOUDBANK_AUXOBANK.md`. Aucun nom de table ou de colonne de CLOUDBANK ou AUXOBANK n'est inventé ; la correspondance réelle reste à établir avec la DSI.
+- **Formats et entités** : CSV et JSON ; clients, crédits et snapshot des débiteurs. Garanties et cautions : hors import pour le MVP.
+- **Déroulement** : aperçu (`POST /imports/preview`, aucune écriture), puis exécution (`POST /imports/execute`). Un fichier déjà importé (même source, entité et checksum) n'est jamais réimporté. Rejets ligne par ligne (`ImportReject`). Mise à jour sur la clé (source, identifiant source), jamais de suppression, aucune écriture vers les systèmes bancaires.
+- **Mode DEMO** : un fichier qui ne se déclare pas fictif est refusé.
+- **Droits** : exécution par ADMIN_IT ; consultation par ADMIN_FONCTIONNEL et CONTROLE_AUDIT.
+- **Démonstration** : le fichier d'exemple porte une date de snapshot antérieure à celle du jeu pédagogique ; les chiffres 62,5 % / 40 % / 45 (D-006, D-027) ne changent donc pas.
+
+## D-030 — Administration minimale et journal d'audit
+
+Complète F-023, §5.3 et §5.5. Plan de l'étape 5 validé par l'utilisateur le 2026-12-01.
+
+- **Utilisateurs** : création, désactivation avec révocation immédiate des sessions, réactivation, changement de rôle ou de périmètre d'agence. Chaque changement exige un motif et est audité. Aucun utilisateur ne modifie son propre compte.
+- **Journal d'audit** : `GET /audit/events` en lecture pour CONTROLE_AUDIT et ADMIN_IT, filtré par périmètre.
+- Les écrans de gestion des formulaires, des types de mission et des seuils restent hors de l'étape 5 (documentés comme restant à développer).
+
+## D-031 — Tournées hors MVP ; écrans du §4.25 par renvoi
+
+Remplace, pour les tournées, la mention conditionnelle de D-023. Validée par l'utilisateur le 2026-12-01.
+
+- **Tournées** : hors MVP. Les tables `Tour` et `TourStop` existent mais ne sont pas exploitées ; la fonctionnalité est documentée comme restant à développer.
+- **Écrans `/dashboard/agents`, `/dashboard/missions` et `/dashboard/controls`** : pas de nouvelle page ; ces adresses renvoient vers les vues existantes (répartition par agent, missions, contre-vérifications). La correspondance est documentée.
+
+## D-032 — Ancrage des dates le jour de la démonstration
+
+Complète D-007 et §6.9. Validée par l'utilisateur le 2026-12-01.
+
+- Les chiffres de démonstration sont calculés sur une période glissante de 30 jours (D-026, D-027) ; ils ne sont exacts que si le seed est ancré au jour de la présentation.
+- **Le 17/12/2026 au matin** : réinitialisation de la base DEMO, seed avec `DEMO_ANCHOR_DATE=2026-12-17`, puis `pnpm demo:check`. Chaque répétition suit la même procédure, ancrée à son propre jour.
+- Toute réinitialisation reste soumise à l'accord explicite de l'utilisateur.
