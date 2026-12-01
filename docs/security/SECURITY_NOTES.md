@@ -111,6 +111,14 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 - Trigger en base : métadonnées immuables, suppression impossible une fois le rapport soumis.
 - **À prévoir** : analyse antivirus des fichiers avant une utilisation réelle, chiffrement du stockage au repos, politique de conservation homologuée.
 
-## 10. À traiter aux étapes suivantes
+## 10. Administration des comptes et journal d'audit (étape 5, D-030)
+
+- Gestion réservée à `user:manage` (Administrateur IT) ; consultation par `user:read`, limitée aux comptes dont tout le périmètre est inclus dans celui du lecteur. Aucune action sur son propre compte ; aucune agence attribuable hors de son périmètre.
+- Désactivation : toutes les sessions sont révoquées dans la même transaction ; les droits et l'état du compte sont relus à chaque requête, un changement de rôle ou de périmètre s'applique donc immédiatement.
+- Mot de passe provisoire : 16 caractères aléatoires (`crypto.randomBytes`), haché en Argon2id, remis une seule fois dans la réponse (`Cache-Control: no-store`), jamais journalisé ni audité.
+- **Limite** : l'utilisateur ne peut pas encore changer son mot de passe ni être contraint de le faire à la première connexion. À développer avant toute utilisation avec des données réelles, avec l'authentification renforcée des comptes privilégiés (§5.3).
+- Journal d'audit : lecture par `audit:read` (Contrôle et audit, Administrateur IT). Un événement rattaché à une agence n'est visible que dans ce périmètre ; un événement sans agence (connexions, imports, recherches, administration) n'est visible que d'un lecteur dont le périmètre couvre toutes les agences. La vérification de la chaîne (`/audit/integrity`) recalcule toutes les empreintes.
+
+## 11. À traiter aux étapes suivantes
 
 Contrôle des exports CSV/PDF selon le périmètre (étape 4) ; revue OWASP ASVS / MASVS des points pertinents (étape 5).

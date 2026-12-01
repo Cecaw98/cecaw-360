@@ -7,6 +7,8 @@ import {
   FileDown,
   FileText,
   FileUp,
+  ScrollText,
+  ShieldCheck,
   HandCoins,
   LayoutDashboard,
   ListTodo,
@@ -120,5 +122,20 @@ export const NAVIGATION: NavItem[] = [
     icon: FileUp,
     availableAtStep: 5,
     requires: { resource: 'import', action: 'read' },
+  },
+  {
+    label: 'Utilisateurs',
+    href: '/admin/users',
+    icon: ShieldCheck,
+    availableAtStep: 5,
+    // Profils d'administration (fonctionnelle : consultation ; IT : gestion).
+    requires: { resource: 'role', action: 'read' },
+  },
+  {
+    label: 'Journal d’audit',
+    href: '/audit',
+    icon: ScrollText,
+    availableAtStep: 5,
+    requires: { resource: 'audit', action: 'read' },
   },
 ];
