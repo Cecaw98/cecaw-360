@@ -1,4 +1,5 @@
 'use client';
+import { UserProfileEditor } from '@/features/admin/user-profile-editor';
 
 import { ApiClientError, ROLE_LABELS, type RoleCode, formatDateTimeDouala } from '@cecaw/shared';
 import Link from 'next/link';
@@ -68,6 +69,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
           </Link>
         }
       />
+      <UserProfileEditor key={u.id} user={u}/>
       <Card>
         <CardHeader className="flex items-center justify-between">
           <CardTitle>Compte</CardTitle>

@@ -1,4 +1,5 @@
 'use client';
+import { ClientLoansPanel } from '@/features/clients/client-loans-panel';
 
 import {
   MISSION_STATUS_LABELS,
@@ -134,6 +135,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </CardContent>
         </Card>
       </div>
+      <ClientLoansPanel clientId={c.id} clientName={c.displayName}/>
     </div>
   );
 }

@@ -39,7 +39,7 @@ export default function AdminUsersPage() {
       <div className="grid gap-3 md:grid-cols-3">
         <Input
           className="md:col-span-2"
-          placeholder="Rechercher par matricule ou nom…"
+          placeholder="Code, nom, téléphone, rôle ou agence…"
           aria-label="Rechercher un utilisateur"
           value={q}
           onChange={(e) => {
@@ -73,10 +73,13 @@ export default function AdminUsersPage() {
               <tr>
                 <th className="px-4 py-2">Matricule</th>
                 <th className="px-4 py-2">Nom</th>
+                <th className="px-4 py-2">Téléphone</th>
                 <th className="px-4 py-2">Rôles</th>
                 <th className="px-4 py-2">Agence</th>
                 <th className="px-4 py-2">Périmètre</th>
                 <th className="px-4 py-2">Statut</th>
+                <th className="px-4 py-2">Créé le</th>
+                <th className="px-4 py-2">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -93,6 +96,7 @@ export default function AdminUsersPage() {
                   <td className="px-4 py-2">
                     {u.lastName} {u.firstName}
                   </td>
+                  <td className="px-4 py-2">{u.phone ?? '—'}</td>
                   <td className="px-4 py-2">{u.roles.map((r) => ROLE_LABELS[r]).join(', ')}</td>
                   <td className="px-4 py-2">{u.agency?.code ?? 'Transverse'}</td>
                   <td className="px-4 py-2 text-xs">
@@ -102,6 +106,16 @@ export default function AdminUsersPage() {
                     <Badge tone={u.active ? 'success' : 'neutral'}>
                       {u.active ? 'Actif' : 'Désactivé'}
                     </Badge>
+                  </td>
+                  <td className="px-4 py-2 text-xs">
+                    {new Date(u.createdAt).toLocaleDateString('fr-FR', {
+                      timeZone: 'Africa/Douala',
+                    })}
+                  </td>
+                  <td className="px-4 py-2">
+                    <Link className="rounded-md border px-3 py-2" href={`/admin/users/${u.id}`}>
+                      {u.manageable ? 'Modifier' : 'Consulter'}
+                    </Link>
                   </td>
                 </tr>
               ))}

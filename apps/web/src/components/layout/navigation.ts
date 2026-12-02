@@ -49,6 +49,13 @@ export const NAVIGATION: NavItem[] = [
     requires: { resource: 'mission', action: 'read' },
   },
   {
+    label: 'Suivi des missions',
+    href: '/missions/kanban',
+    icon: ClipboardList,
+    availableAtStep: 5,
+    requires: { resource: 'mission', action: 'read' },
+  },
+  {
     label: 'Agents',
     href: '/agents',
     icon: UserCheck,
@@ -61,6 +68,13 @@ export const NAVIGATION: NavItem[] = [
     icon: Users,
     availableAtStep: 2,
     requires: { resource: 'client', action: 'read' },
+  },
+  {
+    label: 'Suivi du portefeuille',
+    href: '/portfolio',
+    icon: HandCoins,
+    availableAtStep: 5,
+    requires: { resource: 'loan', action: 'read' },
   },
   {
     label: 'Rapports',
@@ -124,8 +138,8 @@ export const NAVIGATION: NavItem[] = [
     requires: { resource: 'import', action: 'read' },
   },
   {
-    label: 'Utilisateurs',
-    href: '/admin/users',
+    label: 'Administration',
+    href: '/admin',
     icon: ShieldCheck,
     availableAtStep: 5,
     // Profils d'administration (fonctionnelle : consultation ; IT : gestion).

@@ -44,13 +44,11 @@ export default function ClientsPage() {
         }
       />
       <Input
-        placeholder="Rechercher par nom ou identifiant source…"
+        placeholder="Nom, identifiant client ou téléphone…"
         aria-label="Rechercher un client"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            setQ(e.currentTarget.value.trim());
-            setPage(1);
-          }
+        onChange={(e) => {
+          setQ(e.target.value.trim());
+          setPage(1);
         }}
       />
       {clients.isPending ? (

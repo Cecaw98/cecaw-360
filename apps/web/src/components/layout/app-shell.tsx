@@ -61,7 +61,14 @@ export function AppShell({ session, children }: { session: AuthSession; children
               // L'accueil (/dashboard) n'est actif que sur lui-même, pas sur /dashboard/kpis.
               const active =
                 pathname === item.href ||
-                (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`));
+                (item.href !== '/dashboard' &&
+                  pathname.startsWith(`${item.href}/`) &&
+                  !NAVIGATION.some(
+                    (other) =>
+                      other.href !== item.href &&
+                      other.href.startsWith(`${item.href}/`) &&
+                      (pathname === other.href || pathname.startsWith(`${other.href}/`)),
+                  ));
               const Icon = item.icon;
               const classes = cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm',
@@ -121,6 +128,31 @@ export function AppShell({ session, children }: { session: AuthSession; children
               </Button>
             </div>
           </header>
+          <nav
+            aria-label="Navigation mobile"
+            className="flex gap-2 overflow-x-auto border-b bg-white p-2 md:hidden"
+          >
+            {NAVIGATION.filter(
+              (item) =>
+                (!item.requires ||
+                  can(
+                    user.permissions,
+                    item.requires.resource,
+                    item.requires.action,
+                    item.requires.scope,
+                  )) &&
+                (item.delivered || item.availableAtStep <= CURRENT_STEP),
+            ).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={pathname === item.href ? 'page' : undefined}
+                className="shrink-0 rounded-md border px-3 py-2 text-sm text-cecaw-blue-900"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <main className="flex-1 p-4 md:p-6">{children}</main>
         </div>
       </div>

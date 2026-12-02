@@ -8,6 +8,10 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  distDir: process.env.CECAW_NEXT_DIST_DIR ?? '.next',
+  ...(process.env.CECAW_NEXT_DIST_DIR
+    ? { typescript: { tsconfigPath: 'tsconfig.e2e.local.json' } }
+    : {}),
   poweredByHeader: false,
   transpilePackages: ['@cecaw/shared', '@cecaw/ui'],
   env: {
