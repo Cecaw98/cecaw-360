@@ -304,6 +304,8 @@ model User {
   auditEvents     AuditEvent[]
 
   @@index([agencyId])
+  declaredGuarantees GuaranteeReference[] @relation("GuaranteeDeclaredBy")
+  declaredGuarantors GuarantorReference[] @relation("GuarantorDeclaredBy")
   @@index([supervisorId])
 }
 
@@ -552,11 +554,18 @@ model GuaranteeReference {
   addressText       String?
   snapshotAt        DateTime     @db.Timestamptz(3)
   importBatchId     String?      @db.Uuid
+  /// D-041 : saisie terrain (sourceSystem CECAW360) — auteur et trois horodatages (règle 5).
+  /// Non rapprochée du système bancaire ; jamais fusionnée avec une référence importée.
+  declaredById      String?      @db.Uuid
+  recordedAtDevice  DateTime?    @db.Timestamptz(3)
+  receivedAtServer  DateTime?    @db.Timestamptz(3)
+  syncedAtServer    DateTime?    @db.Timestamptz(3)
   createdAt         DateTime     @default(now()) @db.Timestamptz(3)
 
   loan        LoanReference    @relation(fields: [loanId], references: [id])
   ownerClient ClientReference? @relation(fields: [ownerClientId], references: [id])
   importBatch ImportBatch?     @relation(fields: [importBatchId], references: [id])
+  declaredBy  User?            @relation("GuaranteeDeclaredBy", fields: [declaredById], references: [id])
 
   @@unique([sourceSystem, sourceGuaranteeId])
   @@index([loanId])
@@ -570,11 +579,19 @@ model GuarantorReference {
   name              String
   phone             String?
   description       String?
+  /// Date d'arrêté de l'extraction importée (D-041) ; nulle pour une saisie terrain.
+  snapshotAt        DateTime?    @db.Timestamptz(3)
   importBatchId     String?      @db.Uuid
+  /// D-041 : saisie terrain (sourceSystem CECAW360) — auteur et trois horodatages (règle 5).
+  declaredById      String?      @db.Uuid
+  recordedAtDevice  DateTime?    @db.Timestamptz(3)
+  receivedAtServer  DateTime?    @db.Timestamptz(3)
+  syncedAtServer    DateTime?    @db.Timestamptz(3)
   createdAt         DateTime     @default(now()) @db.Timestamptz(3)
 
   loan        LoanReference @relation(fields: [loanId], references: [id])
   importBatch ImportBatch?  @relation(fields: [importBatchId], references: [id])
+  declaredBy  User?         @relation("GuarantorDeclaredBy", fields: [declaredById], references: [id])
 
   @@unique([sourceSystem, sourceGuarantorId])
   @@index([loanId])
