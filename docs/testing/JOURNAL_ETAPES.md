@@ -486,3 +486,46 @@ Retours de recette du 02/12 ; plan validé (ordre A → D → C → E → F, lot
 **Résultats des tests** : 353 Vitest réussis (111 shared, 23 database, 19 mobile, 200 API) ; Playwright `field-workspace.spec.ts` 11/11 sur la configuration isolée, dont la caution saisie hors connexion puis confirmée au retour du réseau. Typecheck et lint réussis.
 
 **Restant** : lots E (terminaux sur le terrain) et F (paramétrage) ; lot B reporté.
+
+## 02/12/2026 — Lots E, F et B : carte terrain, paramètres et créations web
+
+**Lot E** : `/field-map`, dernières positions par agent et terminal, ancienneté paramétrable, sélection d’agent indépendante de la fenêtre récente, journée ou période inclusive en heure de Douala. Parcours reconstitué par segments à vol d’oiseau et relevés numérotés ; aucune collecte continue ni route réelle supposée entre deux relevés. Source, précision, heure terminal et réception serveur consultables, repli tabulaire. Une photo ne permet pas d’inférer un terminal ; aucune inscription d’appareil choisie par défaut faute de correspondance. Les visites avec GPS de sortie ne sont pas comptées comme visites sans position. Lecture bornée aux agences autorisées et auditée.
+
+**Lot F** : inventaire `docs/business/PARAMETRES_METIER.md`, dix paramètres numériques globaux. Ajout de la période d’analyse par défaut et de la fenêtre des dernières positions. Les KPI, le recouvrement, les exports et les valeurs proposées dans les formulaires utilisent les réglages effectifs. Révision monotone, motif, validation des bornes et audit ; refus d’une révision périmée même après retour à l’ancienne valeur. Migrations additives préservant les réglages et rapports existants.
+
+**Lot B** : création web d’agents (profil terrain présélectionné, agence et périmètre), de prospects avec deux lieux et GPS facultatifs, et d’agences dans une région active. Fiche prospect consultable après création. Permission globale dédiée à la création d’agence, sans lecture globale implicite ; attribution du nouveau périmètre au seul créateur, audité. CSRF, idempotence, code unique et validations existantes conservés. Le formulaire de compte limite et normalise le matricule conformément au contrat.
+
+**Vérifications** :
+
+- `pnpm test` : 366 tests réussis (116 shared, 23 database, 19 mobile, 208 API). Dernier contrôle ciblé field-positions : 5 tests réussis après précision de l’attribution des terminaux.
+- Typecheck et lint réussis ; contrôle final de la fiche prospect après correction des libellés de statut.
+- Playwright `playwright.bef.config.ts` : 7 parcours réussis, couvrant la carte/parcours, refus agent non habilité, paramétrage effectif, création agence puis agent, prospect à deux lieux et non-régression configuration/projet/missions.
+- Recette isolée sur TEST et 3100/3101/4100, sans arrêter les applications locales. Les premiers essais ont corrigé la fiche prospect manquante, l’étiquetage de la région et les données/tailles d’écran des scénarios.
+- Vérification locale DEMO des cinq points d’entrée : carte et parcours sur sept jours, dix paramètres, formulaires d’agence, d’agent et de prospect ; aucune erreur JavaScript détectée, aucune création de donnée métier et aucun changement de configuration pendant ce contrôle. Captures inspectées de la carte et du formulaire d’agence.
+- Migrations `20261207100000_field_positions`, `20261208100000_business_settings_revision`, `20261208110000_create_agencies_global` appliquées à DEMO et TEST sans réinitialiser DEMO.
+
+Les limites de carte (31 jours, 2 000 relevés) sont signalées ; le fond OpenStreetMap exige une connexion et les relevés restent lisibles si les tuiles ne sont pas disponibles. Aucun enregistrement continu des déplacements n’a été ajouté. Les autres référentiels hors de ces lots restent au périmètre documenté.
+
+## 02/12/2026 — Attributs d’extension et hydratation de la racine web
+
+Avertissement reproduit sur la connexion et `/field-map` en injectant `data-lt-installed` et `suppresshydrationwarning` avant React, comme dans le signalement utilisateur. Le layout n’ajoute lui-même aucun de ces attributs DOM.
+
+Correction ciblée : propriété React `suppressHydrationWarning` sur `<html>` uniquement, pour tolérer les attributs de racine ajoutés par une extension. Aucune suppression sur les composants enfants ni modification des données ou du rendu métier.
+
+Vérifications : reproduction locale passée de deux avertissements à zéro avec la même injection ; aucune erreur JavaScript. Test Playwright de non-régression réussi : injection avant hydratation, connexion, chargement direct de la carte et changement effectif de sa fenêtre de recherche. Typecheck et lint web réussis. Les vérifications locales ne créent pas de données métier.
+
+## 02/12/2026 — D-045 : bulle d’aide par page, web et mobile
+
+Livré : bulle Aide, fenêtre à contenu défilant, guide courant, recherche sans accents, chemin d’accès, orientations et points à retenir, puis pages liées en bas. Catalogue de 42 guides couvrant les pages livrées et leurs fiches/formulaires. Navigation SPA, filtrage des guides et liens selon les habilitations et la plateforme, aide de connexion séparée du catalogue authentifié. Recherche entièrement locale, aucun ajout d’API, de permission ou de donnée métier.
+
+Accessibilité : titre et résumé de dialogue, focus initial sans ouverture forcée du clavier mobile, boucle Tab/Shift+Tab, Échap/croix/fond, retour au déclencheur et conservation des données non enregistrées. Le premier passage navigateur a identifié la sortie de focus en fin de tabulation ; la boucle explicite a été ajoutée et validée. La bulle mobile reste au-dessus du menu, fenêtre vérifiée jusqu’à 320 px.
+
+Vérifications :
+
+- Six nouveaux tests de catalogue réussis : toutes les routes web/mobiles, priorité des créations et du suivi, accents, guides publics/privés, permissions combinées, droit global dédié et liens internes valides.
+- Packages complets : 122 tests shared et 19 tests mobile réussis.
+- Playwright `playwright.help.config.ts` : huit tests réussis (cinq parcours d’aide et trois de carte, dont la non-régression d’hydratation avec attributs d’extension). Recherche et liens, contexte après navigation, conservation de formulaire, focus, connexion et aide mobile hors ligne.
+- Typecheck et lint du monorepo réussis après la correction du focus.
+- Contrôle local sur 3000 et 3001 : aide de la carte, lien vers Configurations, aide de l’accueil mobile, recherche de prospect et consultation hors réseau ; aucune erreur JavaScript et aucune donnée métier créée. Captures initiales et pages liées inspectées sur ordinateur et mobile.
+
+Les champs de recherche de l’aide ne recherchent pas les données des clients. Les pages liées sont des points d’entrée réels et autorisés ; les guides des fiches à identifiant utilisent leur liste d’accès. La fermeture de l’aide conserve la page ; une navigation vers une autre page suit le comportement habituel de l’application.

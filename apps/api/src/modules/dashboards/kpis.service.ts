@@ -78,7 +78,10 @@ export class KpisService {
     const period =
       q.from && q.to
         ? { from: q.from, to: q.to }
-        : coveragePeriod(q.referenceDate ?? doualaDayKey(now));
+        : coveragePeriod(
+            q.referenceDate ?? doualaDayKey(now),
+            await thresholdValue(this.prisma, 'DEFAULT_ANALYSIS_PERIOD_DAYS'),
+          );
     return {
       agencyIds: agencies,
       regionId: q.regionId ?? null,

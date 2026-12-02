@@ -1,4 +1,6 @@
 'use client';
+import { useSession } from '@/features/auth/use-session';
+import { can } from '@/lib/permissions';
 
 import { ROLE_LABELS, type RoleCode, doualaDayKey, doualaLocalToIso } from '@cecaw/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -26,6 +28,7 @@ const PERIODS = {
 } as const;
 
 export default function AgentsPage() {
+  const { data: session } = useSession();
   const [period, setPeriod] = useState<keyof typeof PERIODS>('30');
   const today = doualaDayKey(new Date());
   const shift = (n: number) =>
@@ -45,18 +48,28 @@ export default function AgentsPage() {
         title="Agents"
         description="Charge et réalisation des agents terrain et recouvrement de votre périmètre."
         actions={
-          <Select
-            aria-label="Période"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as keyof typeof PERIODS)}
-            className="w-52"
-          >
-            {Object.entries(PERIODS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            {can(session?.user.permissions ?? [], 'user', 'manage') && (
+              <Link
+                className="rounded-md border bg-white px-3 py-2 text-sm text-cecaw-blue-900"
+                href="/agents/new"
+              >
+                Nouvel agent
+              </Link>
+            )}
+            <Select
+              aria-label="Période"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as keyof typeof PERIODS)}
+              className="w-52"
+            >
+              {Object.entries(PERIODS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </div>
         }
       />
       {workload.isPending ? (

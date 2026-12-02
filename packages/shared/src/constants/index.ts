@@ -21,6 +21,9 @@ export interface ThresholdDefinition {
   defaultValue: number;
   provisional: true;
   decision: string;
+  min: number;
+  max: number;
+  category: string;
 }
 
 export const THRESHOLD_CODES = [
@@ -31,6 +34,9 @@ export const THRESHOLD_CODES = [
   'PROMISE_DUE_SOON_DAYS',
   'DUPLICATE_WINDOW_DAYS',
   'DEFAULT_ACTION_DUE_DAYS',
+  'FIELD_POSITION_STALE_MINUTES',
+  'DEFAULT_ANALYSIS_PERIOD_DAYS',
+  'FIELD_POSITION_LOOKBACK_DAYS',
 ] as const;
 export type ThresholdCode = (typeof THRESHOLD_CODES)[number];
 
@@ -40,6 +46,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Distance maximale entre le téléphone et le lieu de référence',
     unit: 'mètres',
     defaultValue: 150,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'À fixer à l’étape 3 (D-005)',
   },
@@ -48,6 +57,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Précision GPS maximale acceptée',
     unit: 'mètres',
     defaultValue: 50,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'À fixer à l’étape 3 (D-005)',
   },
@@ -56,6 +68,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Délai maximal entre la fin de visite et la saisie du rapport',
     unit: 'minutes',
     defaultValue: 60,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'D-005',
   },
@@ -64,6 +79,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Délai maximal entre la fin de visite et la réception du rapport par le serveur',
     unit: 'minutes',
     defaultValue: 1440,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'D-005',
   },
@@ -72,6 +90,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Nombre de jours avant l’échéance d’une promesse déclenchant l’alerte',
     unit: 'jours',
     defaultValue: 3,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'D-002',
   },
@@ -80,6 +101,9 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Fenêtre de détection des missions redondantes sur une même cible',
     unit: 'jours',
     defaultValue: 3,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'D-010',
   },
@@ -88,8 +112,45 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
     label: 'Échéance par défaut d’une action issue d’un rapport sans date indiquée',
     unit: 'jours',
     defaultValue: 7,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
     provisional: true,
     decision: 'D-025',
+  },
+  FIELD_POSITION_STALE_MINUTES: {
+    code: 'FIELD_POSITION_STALE_MINUTES',
+    label:
+      'Ancienneté au-delà de laquelle la dernière position connue d’un agent est signalée comme ancienne',
+    unit: 'minutes',
+    defaultValue: 240,
+    min: 1,
+    max: 1_000_000,
+    category: 'Règles terrain',
+    provisional: true,
+    decision: 'D-042',
+  },
+  DEFAULT_ANALYSIS_PERIOD_DAYS: {
+    code: 'DEFAULT_ANALYSIS_PERIOD_DAYS',
+    label: 'Période d’analyse proposée par défaut pour les indicateurs et le recouvrement',
+    unit: 'jours',
+    defaultValue: 30,
+    min: 1,
+    max: 366,
+    category: 'Pilotage',
+    provisional: true,
+    decision: 'D-043',
+  },
+  FIELD_POSITION_LOOKBACK_DAYS: {
+    code: 'FIELD_POSITION_LOOKBACK_DAYS',
+    label: 'Fenêtre de recherche par défaut des dernières positions terrain',
+    unit: 'jours',
+    defaultValue: 7,
+    min: 1,
+    max: 31,
+    category: 'Carte terrain',
+    provisional: true,
+    decision: 'D-043',
   },
 });
 

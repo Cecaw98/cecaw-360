@@ -14,6 +14,7 @@ import {
   ListTodo,
   type LucideIcon,
   MapPin,
+  Navigation,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -61,6 +62,13 @@ export const NAVIGATION: NavItem[] = [
     icon: UserCheck,
     availableAtStep: 2,
     requires: { resource: 'mission', action: 'read', scope: 'AGENCY' },
+  },
+  {
+    label: 'Terminaux sur le terrain',
+    href: '/field-map',
+    icon: Navigation,
+    availableAtStep: 5,
+    requires: { resource: 'field_position', action: 'read' },
   },
   {
     label: 'Clients et prospects',

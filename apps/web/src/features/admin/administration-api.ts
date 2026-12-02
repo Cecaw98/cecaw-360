@@ -26,6 +26,7 @@ export function useSaveSetting() {
       api.request(`/admin/settings/${code}`, { method: 'PUT', body }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['admin-settings'] });
+      await qc.invalidateQueries({ queryKey: ['business-defaults'] });
       await Promise.all(
         [
           'kpis',

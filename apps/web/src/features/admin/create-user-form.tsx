@@ -13,11 +13,17 @@ import { RolesField, ScopeFields } from './user-fields';
 
 const EMPTY = { employeeCode: '', firstName: '', lastName: '', email: '', phone: '' };
 
-export function CreateUserForm({ onClose }: { onClose: () => void }) {
+export function CreateUserForm({
+  onClose,
+  initialRoles = [],
+}: {
+  onClose: () => void;
+  initialRoles?: RoleCode[];
+}) {
   const agencies = useAgencies();
   const create = useCreateUser();
   const [identity, setIdentity] = useState(EMPTY);
-  const [roles, setRoles] = useState<RoleCode[]>([]);
+  const [roles, setRoles] = useState<RoleCode[]>(initialRoles);
   const [scope, setScope] = useState<{ agencyId: string | null; scopeAgencyIds: string[] }>({
     agencyId: null,
     scopeAgencyIds: [],
@@ -30,8 +36,15 @@ export function CreateUserForm({ onClose }: { onClose: () => void }) {
       <Input
         id={`new-${name}`}
         type={type}
+        minLength={name === 'employeeCode' ? 3 : undefined}
+        maxLength={name === 'employeeCode' ? 20 : undefined}
         value={identity[name]}
-        onChange={(e) => setIdentity({ ...identity, [name]: e.target.value })}
+        onChange={(e) =>
+          setIdentity({
+            ...identity,
+            [name]: name === 'employeeCode' ? e.target.value.toUpperCase() : e.target.value,
+          })
+        }
       />
     </div>
   );

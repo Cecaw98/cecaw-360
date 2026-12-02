@@ -1,3 +1,4 @@
+import { thresholdValue } from '../../lib/thresholds.js';
 import { projectBoardStatsSchema } from '@cecaw/shared';
 import { RolesService } from './roles.service.js';
 import { roleCodeParamSchema, roleMatrixSchema, rolePermissionsUpdateSchema } from '@cecaw/shared';
@@ -28,6 +29,29 @@ export const administrationRoutes: FastifyPluginAsyncZod<{
     app.authenticate,
     requirePermission(resource, action),
   ];
+  app.get(
+    '/settings/business-defaults',
+    {
+      preHandler: [app.authenticate],
+      schema: {
+        tags,
+        response: {
+          200: z.object({
+            analysisPeriodDays: z.number().int(),
+            fieldPositionLookbackDays: z.number().int(),
+          }),
+          ...errorResponses(401),
+        },
+      },
+    },
+    async (_r, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return {
+        analysisPeriodDays: await thresholdValue(app.prisma, 'DEFAULT_ANALYSIS_PERIOD_DAYS'),
+        fieldPositionLookbackDays: await thresholdValue(app.prisma, 'FIELD_POSITION_LOOKBACK_DAYS'),
+      };
+    },
+  );
   app.get(
     '/admin/roles',
     {
@@ -98,7 +122,10 @@ export const administrationRoutes: FastifyPluginAsyncZod<{
         tags,
         params: thresholdParamSchema,
         body: thresholdUpdateSchema,
-        response: { 200: z.object({ code: z.string(), value: z.number() }), ...errors },
+        response: {
+          200: z.object({ code: z.string(), value: z.number(), revision: z.number().int() }),
+          ...errors,
+        },
       },
     },
     controller.updateThreshold,

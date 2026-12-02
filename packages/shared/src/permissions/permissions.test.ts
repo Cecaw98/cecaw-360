@@ -19,6 +19,7 @@ describe('Matrice des permissions (§5.2)', () => {
 
   it("n'accorde jamais de portée GLOBAL sur une ressource rattachée à une agence (règle 1)", () => {
     for (const code of allPermissionCodes()) {
+      if (code === 'agency:manage:GLOBAL') continue; // Création d’une agence sans objet préalable, D-044.
       const { resource, scope } = parsePermission(code);
       if (isAgencyResource(resource)) {
         expect(scope, code).not.toBe('GLOBAL');

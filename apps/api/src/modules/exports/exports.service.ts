@@ -1,3 +1,4 @@
+import { thresholdValue } from '../../lib/thresholds.js';
 // Exports contrôlés (§4.32, F-022) : planning, actions échues, résultats par agence, débiteurs.
 // - Double contrôle : `export:create` ET la permission de lecture des données exportées ; les
 //   lignes sont produites par les mêmes requêtes que les listes, donc filtrées par le périmètre.
@@ -136,9 +137,14 @@ export class ExportsService {
     };
   }
 
-  private window(q: ExportQuery) {
+  private async window(q: ExportQuery) {
     const p =
-      q.from && q.to ? { from: q.from, to: q.to } : coveragePeriod(doualaDayKey(new Date()));
+      q.from && q.to
+        ? { from: q.from, to: q.to }
+        : coveragePeriod(
+            doualaDayKey(new Date()),
+            await thresholdValue(this.prisma, 'DEFAULT_ANALYSIS_PERIOD_DAYS'),
+          );
     return {
       from: new Date(p.from),
       to: new Date(p.to),
@@ -182,7 +188,7 @@ export class ExportsService {
   // ------------------------------------------------------------------ planning
   private async planning(user: AuthUser, q: ExportQuery): Promise<ExportFile> {
     const scope = missionScopeWhere(user, 'read')!;
-    const w = this.window(q);
+    const w = await this.window(q);
     const now = new Date();
     const rows = await this.prisma.mission.findMany({
       where: {
@@ -338,7 +344,7 @@ export class ExportsService {
     q: ExportQuery,
     format: 'csv' | 'pdf',
   ): Promise<ExportFile> {
-    const w = this.window(q);
+    const w = await this.window(q);
     const data = await this.dashboards.agencies(
       user,
       {
@@ -457,7 +463,7 @@ export class ExportsService {
 
   // ------------------------------------------------------------------ tableau croisé (D-041)
   private async kpiPivot(user: AuthUser, q: ExportQuery): Promise<ExportFile> {
-    const w = this.window(q);
+    const w = await this.window(q);
     const rows = q.rows ?? 'agency';
     const data = await this.pivot.pivot(user, {
       rows,
@@ -511,7 +517,7 @@ export class ExportsService {
 
   // ------------------------------------------------------------------ débiteurs
   private async debtors(user: AuthUser, q: ExportQuery): Promise<ExportFile> {
-    const w = this.window(q);
+    const w = await this.window(q);
     const res = await this.recovery.debtors(user, {
       page: 1,
       pageSize: 100_000,

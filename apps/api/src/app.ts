@@ -1,3 +1,4 @@
+import { organizationAdminRoutes } from './modules/organizations/organization-admin.routes.js';
 import { administrationRoutes } from './modules/administration/administration.routes.js';
 import { AdministrationService } from './modules/administration/administration.service.js';
 // Construction de l'application Fastify (utilisée par server.ts et par les tests).
@@ -24,6 +25,8 @@ import type { AppConfig } from './config/env.js';
 import { AppError } from './lib/errors.js';
 import { AuditService } from './modules/audit/audit.service.js';
 import { clientsRoutes } from './modules/clients/clients.routes.js';
+import { fieldPositionsRoutes } from './modules/field-positions/field-positions.routes.js';
+import { FieldPositionsService } from './modules/field-positions/field-positions.service.js';
 import { EvidenceService, EvidenceStorage } from './modules/evidence/evidence.service.js';
 import { FieldService } from './modules/field/field.service.js';
 import { executionRoutes } from './modules/reports/execution.routes.js';
@@ -206,6 +209,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         },
       );
       await api.register(authRoutes, { authService });
+      await api.register(organizationAdminRoutes);
       await api.register(organizationsRoutes, {
         service: new OrganizationsService(new OrganizationsRepository(prisma)),
       });
@@ -255,6 +259,9 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       const clients = new ClientsService(prisma, audit);
       const field = new FieldService(prisma, audit);
       await api.register(clientsRoutes, { service: clients });
+      await api.register(fieldPositionsRoutes, {
+        service: new FieldPositionsService(prisma, audit),
+      });
       await api.register(administrationRoutes, {
         service: new AdministrationService(prisma, audit),
       });

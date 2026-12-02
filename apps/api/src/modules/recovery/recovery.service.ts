@@ -18,7 +18,6 @@ import {
   type PromiseStatus,
   type PromiseVerifyInput,
   type PromiseView,
-  DEFAULT_COVERAGE_PERIOD_DAYS,
   checkPromiseVerification,
   compareDecimal,
   computeCoverage,
@@ -121,8 +120,9 @@ export class RecoveryService {
     return { snapshotDate: date, debtors };
   }
 
-  private period(q: CoverageQuery) {
-    const days = q.periodDays ?? DEFAULT_COVERAGE_PERIOD_DAYS;
+  private async period(q: CoverageQuery) {
+    const days =
+      q.periodDays ?? (await thresholdValue(this.prisma, 'DEFAULT_ANALYSIS_PERIOD_DAYS'));
     const p = coveragePeriod(q.referenceDate ?? doualaDayKey(new Date()), days);
     return { ...p, days };
   }
@@ -167,7 +167,7 @@ export class RecoveryService {
   async coverage(user: AuthUser, q: CoverageQuery): Promise<CoverageResponse> {
     const agencies = this.debtorAgencies(user, q.agencyId);
     const pop = await this.population(this.prisma, agencies, q.snapshotDate);
-    const period = this.period(q);
+    const period = await this.period(q);
     const { attempted, contacted } = this.sets(
       await this.interventions(this.prisma, [...pop.debtors.keys()], period.from, period.to),
     );
@@ -310,7 +310,7 @@ export class RecoveryService {
   async debtors(user: AuthUser, q: DebtorListQuery) {
     const agencies = this.debtorAgencies(user, q.agencyId);
     const pop = await this.population(this.prisma, agencies, q.snapshotDate);
-    const period = this.period(q);
+    const period = await this.period(q);
     const ids = [...pop.debtors.keys()];
     const now = new Date();
     const [reports, lastContacts, clients, actions, promises, nextMissions, agencyRows] =

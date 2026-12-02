@@ -28,6 +28,7 @@ export class AdministrationService {
         const row = rows.find((r) => r.code === code);
         return {
           ...THRESHOLDS[code],
+          revision: row?.revision ?? 0,
           value: row?.value ?? THRESHOLDS[code].defaultValue,
           provisional: row?.provisional ?? true,
         };
@@ -40,28 +41,34 @@ export class AdministrationService {
     body: ThresholdUpdate,
     meta: AdminMeta,
   ) {
+    const bounds = THRESHOLDS[code];
+    if (body.value < bounds.min || body.value > bounds.max)
+      throw new AppError(
+        'VALIDATION_ERROR',
+        `La valeur doit être comprise entre ${bounds.min} et ${bounds.max}.`,
+      );
     return this.db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`threshold:${code}`}))`;
       const before = await tx.thresholdSetting.findUnique({ where: { code } });
       const value = before?.value ?? THRESHOLDS[code].defaultValue;
-      if (value !== body.expectedValue)
+      if (value !== body.expectedValue || (before?.revision ?? 0) !== body.expectedRevision)
         throw new AppError('CONFLICT', 'Ce réglage a été modifié. Rechargez la page.');
       const result = await tx.thresholdSetting.upsert({
         where: { code },
         create: { code, value: body.value, provisional: true, updatedById: user.id },
-        update: { value: body.value, updatedById: user.id },
+        update: { value: body.value, revision: { increment: 1 }, updatedById: user.id },
       });
       await this.audit.appendWithin(tx, {
         actorId: user.id,
         action: 'THRESHOLD_UPDATED',
         entityType: 'ThresholdSetting',
         entityId: result.id,
-        before: { code, value },
-        after: { code, value: result.value },
+        before: { code, value, revision: before?.revision ?? 0 },
+        after: { code, value: result.value, revision: result.revision },
         reason: body.reason,
         ...meta,
       });
-      return { code, value: result.value };
+      return { code, value: result.value, revision: result.revision };
     });
   }
   private taskWhere(query: Partial<ProjectTaskQuery>): Prisma.ProjectTaskWhereInput {
@@ -95,13 +102,11 @@ export class AdministrationService {
       blocked: rows.filter((r) => r.status === 'BLOCKED').length,
       urgentOutstanding: rows.filter((r) => r.priority === 'URGENT' && r.status !== 'DONE').length,
       progress: rows.length ? Math.round((done * 100) / rows.length) : null,
-      modules: [...new Set(rows.map((r) => r.module))]
-        .sort()
-        .map((name) => ({
-          name,
-          total: rows.filter((r) => r.module === name).length,
-          done: rows.filter((r) => r.module === name && r.status === 'DONE').length,
-        })),
+      modules: [...new Set(rows.map((r) => r.module))].sort().map((name) => ({
+        name,
+        total: rows.filter((r) => r.module === name).length,
+        done: rows.filter((r) => r.module === name && r.status === 'DONE').length,
+      })),
     };
   }
   async listTasks(query: ProjectTaskQuery) {

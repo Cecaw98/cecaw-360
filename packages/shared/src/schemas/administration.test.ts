@@ -13,11 +13,35 @@ describe('contrats administration', () => {
   it('refuse les seuils invalides et exige un motif', () => {
     for (const value of [0, -1, 1.2, Infinity, NaN, 1000001])
       expect(
-        thresholdUpdateSchema.safeParse({ value, expectedValue: 150, reason: 'Réglage' }).success,
+        thresholdUpdateSchema.safeParse({
+          value,
+          expectedValue: 150,
+          expectedRevision: 0,
+          reason: 'Réglage',
+        }).success,
       ).toBe(false);
     expect(
-      thresholdUpdateSchema.safeParse({ value: 200, expectedValue: 150, reason: '' }).success,
+      thresholdUpdateSchema.safeParse({
+        value: 200,
+        expectedValue: 150,
+        expectedRevision: 0,
+        reason: '',
+      }).success,
     ).toBe(false);
+  });
+  it('exige une révision même lorsque la valeur attendue correspond', () => {
+    expect(
+      thresholdUpdateSchema.safeParse({ value: 200, expectedValue: 150, reason: 'Réglage' })
+        .success,
+    ).toBe(false);
+    expect(
+      thresholdUpdateSchema.safeParse({
+        value: 200,
+        expectedValue: 150,
+        expectedRevision: 0,
+        reason: 'Réglage',
+      }).success,
+    ).toBe(true);
   });
   it('crée une tâche avec une clé de rejeu et des valeurs initiales explicites', () => {
     const task = projectTaskCreateSchema.parse({

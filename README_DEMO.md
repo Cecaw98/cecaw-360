@@ -105,10 +105,28 @@ Après enregistrement, la transmission part automatiquement ; l’écran Synchro
 
 AIT-01 dispose désormais des habilitations de tous les profils (84 permissions), sur web et mobile, dans les agences qui lui sont attribuées. Actualiser la page ou se reconnecter pour afficher les nouveaux menus. Il peut consulter et utiliser les modules terrain, rapports, recouvrement, contrôle et administration. L’exécution d’une mission et de son rapport exige son affectation au compte IT ; les validations et protections des dossiers restent en vigueur.
 
-
 ### Suivi des missions et portefeuille (D-038)
 
 - Web : « Suivi des missions » ouvre http://localhost:3000/missions/kanban, avec progression, retards, priorités, agences et domaines métier. La dernière colonne distingue bien les cartes clôturées et annulées. Le tableau projet se nomme « Tableau de bord du projet » dans Administration.
 - « Suivi du portefeuille » ouvre http://localhost:3000/portfolio. Rechercher un client ou une référence de crédit, filtrer, puis Consulter pour ouvrir ce crédit avec ses garanties et cautions. Chaque dossier affiche la date des données de référence ; la carte représente seulement les lieux dont le GPS est disponible.
 - Mobile : raccourci carré « Suivi du portefeuille » sur http://localhost:3001/today, recherche des crédits puis consultation de leurs garanties/cautions et liens vers les cartes des lieux. Les dossiers financiers se consultent en ligne.
 - AGT-001 voit les crédits de son agence ; AIT-01 voit ceux de ses agences attribuées. Les modifications de données terrain passent par la fiche client et ses formulaires existants ; aucune modification bancaire depuis le portefeuille.
+
+## Lots E, F et B — carte terrain, paramètres et créations web
+
+- Carte : http://localhost:3000/field-map, avec SUP-01, CHF-01, DG-01 ou AIT-01. Dernières positions ponctuelles par agent et terminal ; choisir un agent, une journée ou une période pour le parcours reconstitué. Les traits sont des liaisons entre relevés, pas la route réelle. Réduire la période si la limite de relevés est atteinte.
+- Paramètres : http://localhost:3000/admin/configurations, avec ADF-01 ou AIT-01. Dix valeurs métier, dont la période d’analyse et l’ancienneté des positions ; motif obligatoire, révision et contrôle des modifications concurrentes. Inventaire : `docs/business/PARAMETRES_METIER.md`.
+- Agent web : http://localhost:3000/agents/new, avec un compte autorisé à gérer les utilisateurs. Profil Agent terrain présélectionné, rattachement et périmètre obligatoires selon le profil.
+- Prospect web : http://localhost:3000/prospects/new. Saisie des deux lieux, avec ou sans GPS, puis fiche de consultation. Ne capturer un GPS que lorsque l’on se trouve sur le lieu concerné.
+- Agence : http://localhost:3000/admin/agencies, avec AIT-01 ou un profil auquel la permission globale de création a été explicitement accordée. Choisir une région existante ; l’agence entre dans le périmètre du créateur. Attribuer séparément les accès des autres utilisateurs.
+- Recette dédiée : `pnpm --filter @cecaw/e2e exec playwright test --config=playwright.bef.config.ts`, sur 3100/3101/4100 et TEST, sans réinitialiser DEMO.
+
+## Bulle d’aide contextuelle
+
+Le bouton **Aide**, en bas à droite, ouvre les orientations de la page actuellement affichée sur le web et le mobile. Sur téléphone, il reste au-dessus du menu inférieur.
+
+Lire les étapes et les points à retenir, puis faire défiler jusqu’aux **Pages liées** pour poursuivre dans une rubrique associée. La recherche retrouve une page ou une action, même sans accents ; choisir un résultat permet de lire son guide avant d’utiliser « Aller à la page ». Les liens proposés respectent les habilitations et les écrans disponibles sur la plateforme.
+
+Échap ou la croix ferment la fenêtre. La saisie non enregistrée de la page reste intacte tant que l’on ne choisit pas de naviguer vers une autre page. L’aide est locale et reste consultable sur le mobile déjà ouvert hors réseau.
+
+Maintenance : `packages/shared/src/help/catalog.ts` contient les guides, routes, prérequis et liens. Le test de couverture signale une nouvelle route livrée sans guide. Recette dédiée : `pnpm --filter @cecaw/e2e exec playwright test --config=playwright.help.config.ts`.

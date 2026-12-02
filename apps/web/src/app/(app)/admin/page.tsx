@@ -9,6 +9,12 @@ export default function AdministrationPage() {
   const p = data?.user.permissions ?? [];
   const sections = [
     {
+      title: 'Agences',
+      text: 'Créer une agence, son rattachement régional et ses accès.',
+      href: '/admin/agencies',
+      show: p.includes('agency:manage:GLOBAL'),
+    },
+    {
       title: 'Rôles et permissions',
       text: 'Matrice d’habilitations par profil, avec motif et journalisation.',
       href: '/admin/roles',

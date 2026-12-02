@@ -1,4 +1,5 @@
 'use client';
+import { useAnalysisStart } from '@/features/settings/use-business-defaults';
 
 import {
   type DashboardTile,
@@ -23,7 +24,7 @@ const addDays = (day: string, n: number) =>
 /** Filtres communs des tableaux de bord : période (jours de Douala) et agence du périmètre. */
 export function useDashboardFilters() {
   const today = doualaDayKey(new Date());
-  const [fromDay, setFromDay] = useState(addDays(today, -29));
+  const [fromDay, setFromDay] = useAnalysisStart(today);
   const [toDay, setToDay] = useState(today);
   const [agencyId, setAgencyId] = useState('');
   const query = {

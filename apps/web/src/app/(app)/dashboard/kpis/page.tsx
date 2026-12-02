@@ -1,4 +1,5 @@
 'use client';
+import { useAnalysisStart } from '@/features/settings/use-business-defaults';
 
 import {
   DEMO_BANNER_TEXT,
@@ -26,7 +27,7 @@ const addDays = (day: string, n: number) =>
 export default function KpisPage() {
   const { data: session } = useSession();
   const today = doualaDayKey(new Date());
-  const [fromDay, setFromDay] = useState(addDays(today, -29));
+  const [fromDay, setFromDay] = useAnalysisStart(today);
   const [toDay, setToDay] = useState(today);
   const [agencyId, setAgencyId] = useState('');
   const [agentId, setAgentId] = useState('');

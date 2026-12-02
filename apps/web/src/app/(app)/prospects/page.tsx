@@ -2,6 +2,9 @@
 
 import { PROSPECT_STATUSES, type Paginated, type ProspectStatus } from '@cecaw/shared';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useSession } from '@/features/auth/use-session';
+import { can } from '@/lib/permissions';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
@@ -36,6 +39,7 @@ interface ProspectRow {
 }
 
 function ProspectsList() {
+  const { data: session } = useSession();
   // ?q= : lien depuis la recherche transversale.
   const [q, setQ] = useState(useSearchParams().get('q') ?? '');
   const [status, setStatus] = useState('');
@@ -51,7 +55,20 @@ function ProspectsList() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <PageHeader title="Prospects" description="Prospects de votre périmètre." />
+      <PageHeader
+        title="Prospects"
+        actions={
+          can(session?.user.permissions ?? [], 'prospect', 'create') && (
+            <Link
+              className="rounded-md border px-3 py-2 text-sm text-cecaw-blue-900"
+              href="/prospects/new"
+            >
+              Nouveau prospect
+            </Link>
+          )
+        }
+        description="Prospects de votre périmètre."
+      />
       <div className="grid gap-3 md:grid-cols-3">
         <Input
           className="md:col-span-2"
@@ -104,7 +121,11 @@ function ProspectsList() {
               <tbody>
                 {prospects.data.items.map((p) => (
                   <tr key={p.id} className="border-cecaw-gray-100 border-t">
-                    <td className="px-3 py-2 font-mono text-xs">{p.reference}</td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      <Link className="text-cecaw-blue-900 underline" href={`/prospects/${p.id}`}>
+                        {p.reference}
+                      </Link>
+                    </td>
                     <td className="px-3 py-2">
                       <div className="font-medium">
                         {p.businessName ?? `${p.lastName} ${p.firstName}`}

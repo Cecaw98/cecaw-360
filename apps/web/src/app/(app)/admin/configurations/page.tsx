@@ -14,6 +14,9 @@ function SettingForm({ setting, editable }: { setting: Setting; editable: boolea
   const save = useSaveSetting();
   return (
     <Card className="p-4">
+      <p className="mb-2 text-xs text-cecaw-gray-700">
+        {setting.category} · Paramètre global · Révision {setting.revision}
+      </p>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -22,6 +25,7 @@ function SettingForm({ setting, editable }: { setting: Setting; editable: boolea
             code: setting.code,
             value: Number(value),
             expectedValue: setting.value,
+            expectedRevision: setting.revision,
             reason,
           });
         }}
@@ -32,8 +36,8 @@ function SettingForm({ setting, editable }: { setting: Setting; editable: boolea
         <Input
           id={setting.code}
           type="number"
-          min={1}
-          max={1000000}
+          min={setting.min}
+          max={setting.max}
           step={1}
           required
           disabled={!editable || save.isPending}
@@ -41,7 +45,8 @@ function SettingForm({ setting, editable }: { setting: Setting; editable: boolea
           onChange={(e) => setValue(e.target.value)}
         />
         <p className="text-xs text-cecaw-gray-700">
-          Valeur par défaut : {setting.defaultValue} {setting.unit}.{' '}
+          Plage autorisée : {setting.min}–{setting.max} {setting.unit}. Valeur par défaut :{' '}
+          {setting.defaultValue} {setting.unit}.{' '}
           {setting.provisional ? 'Valeur provisoire, non homologuée par CECAW.' : ''}
         </p>
         {editable && (
@@ -91,7 +96,7 @@ export default function ConfigurationsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {settings.data.items.map((s) => (
             <SettingForm
-              key={`${s.code}:${s.value}`}
+              key={`${s.code}:${s.revision}`}
               setting={s}
               editable={can(p, 'threshold', 'manage')}
             />

@@ -34,6 +34,8 @@ export const AGENCY_PARTITIONED_RESOURCES = [
   'export',
   'audit',
   'import',
+  // D-042 : positions ponctuelles des agents (dernière position, parcours reconstitué).
+  'field_position',
 ] as const;
 
 /** Référentiels de configuration, non rattachés à une agence. */
@@ -62,6 +64,7 @@ export const PERMISSION_ACTIONS = [
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 export type PermissionCode =
+  | 'agency:manage:GLOBAL' // Création uniquement, D-044 ; ne donne jamais une lecture globale.
   | `${AgencyResource}:${PermissionAction}:${'OWN' | 'AGENCY'}`
   | `${GlobalResource}:${PermissionAction}:GLOBAL`;
 
@@ -161,6 +164,7 @@ const SUPERVISEUR: PermissionCode[] = [
   'action:verify:AGENCY',
   'export:create:AGENCY',
   'guarantee:create:AGENCY',
+  'field_position:read:AGENCY',
 ];
 
 const CHEF_AGENCE: PermissionCode[] = [...SUPERVISEUR, 'location:update:AGENCY'];
@@ -236,6 +240,7 @@ const DIRECTION_GENERALE: PermissionCode[] = [
   'promise:read:AGENCY',
   'debtor:read:AGENCY',
   'export:create:AGENCY',
+  'field_position:read:AGENCY',
 ];
 
 const ADMIN_FONCTIONNEL: PermissionCode[] = [
@@ -277,6 +282,7 @@ const adminBase: PermissionCode[] = [
   ...DIRECTION_GENERALE,
   ...ADMIN_FONCTIONNEL,
   ...ADMIN_IT_REQUIRED_PERMISSIONS,
+  'agency:manage:GLOBAL',
   'import:execute:AGENCY',
   'audit:read:AGENCY',
 ];

@@ -12,6 +12,11 @@ export default function AdministrationLayout({ children }: { children: ReactNode
   if (!can(permissions, 'role', 'read'))
     return <Alert tone="danger">Accès réservé à l’administration.</Alert>;
   const links = [
+    {
+      href: '/admin/agencies',
+      label: 'Agences',
+      show: permissions.includes('agency:manage:GLOBAL'),
+    },
     { href: '/admin', label: 'Administration', show: true },
     { href: '/admin/roles', label: 'Rôles et permissions', show: can(permissions, 'role', 'read') },
     {

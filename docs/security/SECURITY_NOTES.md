@@ -148,3 +148,11 @@ D-037 remplace expressément l’interdiction historique des opérations métier
 - Journal d’audit : identifiants, type de garantie, nombre de lieux et horodatages ; jamais le nom ni le téléphone d’une caution.
 - Aucune écriture vers les systèmes bancaires ; les éléments déclarés portent `sourceSystem = CECAW360` et la mention « non rapprochée », sans fusion automatique avec les références importées.
 - GPS ponctuel, à la demande, proposé uniquement sur le terminal mobile ; un lieu relevé est « visité », jamais « vérifié » d’office.
+
+## Lots E, F et B — D-042 à D-044
+
+Les positions proviennent exclusivement de relevés ponctuels existants. Les lectures de carte, de parcours et de liste d’agents sont authentifiées, habilitées, bornées par agence et auditées ; réponses privées sans cache. Les traits n’attestent pas le chemin réel. Les photos sans identifiant de terminal fiable restent non associées à un appareil ; plusieurs terminaux d’un agent restent distincts.
+
+Les paramètres globaux exigent une révision attendue et un motif, dans une transaction avec audit. Aucun secret ni règle d’intégrité n’est modifiable depuis Configurations ; les rapports soumis restent figés.
+
+`agency:manage:GLOBAL` constitue une exception réservée à la création d’une nouvelle agence, sans portée de lecture globale. Région active et code unique vérifiés ; CSRF et idempotence ; agence et périmètre du créateur créés et audités atomiquement. Les autres utilisateurs ne reçoivent aucun accès implicite. Les créations de prospects web suivent les mêmes contrôles d’agence et d’idempotence que le terrain.

@@ -430,7 +430,6 @@ ADMIN_IT reçoit l’union de toutes les permissions des huit autres profils, co
 
 Migration additive des permissions et associations du rôle existant ; aucun seed ni effacement de DEMO. Les opérations métier restent soumises à leurs états, à l’affectation nécessaire pour exécuter une mission, au gel des rapports soumis, à l’interdiction de se contre-vérifier et au journal d’audit. Les permissions IT restent configurables, avec les cinq droits essentiels conservés selon D-036. Les nouvelles permissions prennent effet à la requête suivante ; l’interface recharge ses menus après actualisation ou reconnexion.
 
-
 ## D-038 — Suivi des missions et suivi du portefeuille
 
 Demande utilisateur du 01/12/2026.
@@ -469,3 +468,39 @@ Demande de l’utilisateur du 02/12/2026. L’utilisateur a délégué les arbit
 - **Aucune couleur de performance** dans le tableau : aucun seuil « bon / mauvais » n’est homologué.
 - **Garanties et cautions (lot G, à venir)** : ajout depuis la fiche crédit (mobile et web) et import web rattaché au crédit. Les éléments saisis portent `sourceSystem = CECAW360` et la mention « Déclarée sur le terrain, non rapprochée du système bancaire » ; aucune fusion automatique avec les références importées ; aucune écriture vers les systèmes bancaires. Permission `guarantee:create:AGENCY` pour AGENT_TERRAIN, SUPERVISEUR, CHEF_AGENCE et ADMIN_IT. Pas de valeur estimée de la garantie (donnée bancaire non définie par le modèle ; ajout possible sur décision métier). Remplace l’exclusion des garanties et cautions de l’import prévue par D-029.
 - **Ordre** : C → G → E → F ; lot B toujours reporté.
+
+## D-042 — Carte des terminaux et parcours reconstitués
+
+Demande du 02/12/2026 : poursuivre le lot E et afficher l’itinéraire d’un agent sur une journée ou une période. Remplace l’exclusion du tracé de parcours de D-039 ; aucune collecte continue n’est ajoutée.
+
+- Menu « Terminaux sur le terrain », `/field-map`. Dernier relevé connu par couple agent/identifiant de terminal, parmi les débuts et fins de visites et photos de preuve déjà enregistrés. Une inscription de terminal n’est associée qu’en cas de correspondance exacte ; un terminal non identifié n’est jamais déduit d’un autre appareil de l’agent.
+- Sélection d’agent indépendante de la fenêtre des dernières positions, jours inclus à l’heure de Douala, raccourcis Aujourd’hui/Hier/7 jours. Le filtre agence s’applique aussi au parcours. Période bornée à 31 jours et réponse à 2 000 relevés, avec signalement de troncature. Les lignes relient les relevés chronologiques à vol d’oiseau ; elles ne prouvent pas la route empruntée ni les positions entre deux relevés. Heure du terminal, réception serveur, source, précision et ancienneté consultables ; liste conservée si le fond cartographique est indisponible.
+- `field_position:read:AGENCY`, attribuée par défaut à SUPERVISEUR, CHEF_AGENCE, DIRECTION_GENERALE et ADMIN_IT ; le catalogue reste administrable conformément à D-039. Filtrage des missions sources par les agences autorisées, réponses privées sans cache et consultations auditées. Aucun GPS de fond, aucune modification des rapports ni de leurs preuves.
+
+## D-043 — Paramètres métier globaux et révisions
+
+Lot F du plan D-039. Les paramètres restent globaux, conformément au périmètre de l’administration existante.
+
+- Inventaire : `docs/business/PARAMETRES_METIER.md`. Les huit seuils existants restent configurables ; ajout de la période d’analyse par défaut (30 jours, bornée à 1–366) et de la fenêtre des dernières positions (7 jours, bornée à 1–31). Ils sont lus par les services, sans valeurs fictives substituées aux indicateurs.
+- Les indicateurs, le recouvrement et leurs exports partagent la période configurée lorsqu’aucune période explicite n’est fournie. Les formulaires de tableaux de bord proposent cette période depuis les paramètres. Un choix explicite de l’utilisateur reste prioritaire.
+- Chaque `ThresholdSetting` possède une révision. La modification exige valeur et révision attendues, motif et habilitation ; transaction, verrou et audit. Une valeur revenue à son ancien état ne rend pas valide une ancienne révision. Les valeurs et rapports existants ne sont pas réécrits par les migrations.
+- Les secrets, paramètres de connexion, limites techniques et règles d’intégrité ne sont pas rendus modifiables dans cet écran. Les valeurs de démonstration restent indiquées provisoires.
+
+## D-044 — Reprise et réalisation du lot B
+
+Demandée le 02/12/2026 après le lot E. Le report de D-039 et D-041 est levé.
+
+- Création web d’un agent depuis `/agents/new`, avec profil terrain présélectionné, agence de rattachement et agences autorisées. Réutilisation du service de comptes, des validations et du mot de passe provisoire à affichage unique ; aucune nouvelle méthode d’authentification.
+- Création web de prospect depuis `/prospects/new`, avec ou sans GPS et deux adresses distinctes (activité/domicile). Captures ponctuelles séparées et facultatives, création atomique et clé d’idempotence stable en cas de reprise. Consultation depuis `/prospects/:id` et depuis la liste. Les contrôles de périmètre restent ceux de l’API terrain.
+- Création d’agence depuis Administration › Agences, dans une région active existante. Permission dédiée `agency:manage:GLOBAL` accordée par défaut à ADMIN_IT : exception limitée à la création d’un objet qui n’a pas encore de périmètre. Elle n’accorde jamais une lecture globale des agences, clients ou dossiers. Les autres droits d’agence restent OWN/AGENCY.
+- Création d’agence et attribution au seul créateur du nouveau périmètre dans la même transaction, motif obligatoire et deux événements d’audit. Les accès des autres utilisateurs restent explicitement attribués. Code agence unique, région contrôlée, CSRF et idempotence ; un rejeu ne crée pas de deuxième agence.
+
+## D-045 — Aide contextuelle sur les pages web et mobiles
+
+Demande utilisateur du 02/12/2026, d’après une référence de fenêtre d’aide avec recherche et pages liées.
+
+- Bulle « Aide » permanente, y compris sur la connexion, ouvrant le guide de la page affichée. Le catalogue local contient 42 guides et couvre les routes livrées, dont les créations et fiches détaillées. Les routes fixes de création et de suivi sont distinguées des routes à identifiant.
+- Fenêtre avec résumé, recherche, chemin d’accès, orientations, points à retenir puis liens vers les pages liées. Recherche par mots, insensible aux accents et à la casse, sans envoi à un service externe. Les fiches dynamiques renvoient vers des listes réelles lorsqu’aucun identifiant lié ne peut être déduit de la page.
+- Guides et liens filtrés par plateforme, état de connexion et habilitations du compte. Cette présentation ne remplace pas les contrôles API. Le catalogue n’intègre aucune donnée client, aucun secret et aucune recherche métier.
+- Fermeture par la croix, Échap ou le fond ; navigation Tab/Shift+Tab contenue dans la modale et retour au déclencheur. Ouverture sans effacer la saisie de la page. Sur mobile, la bulle est placée au-dessus du menu et la fenêtre s’adapte au petit écran.
+- Les liens utilisent les routeurs de chaque application et le contexte est remis à jour après navigation. L’aide déjà chargée reste consultable hors réseau sur mobile. Aucun bouton de signalement factice et aucun envoi de message à un tiers ne sont ajoutés.

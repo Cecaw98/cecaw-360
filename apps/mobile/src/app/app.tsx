@@ -1,3 +1,4 @@
+import { MobileContextualHelp } from '@/components/mobile-contextual-help';
 import { PortfolioPage, PortfolioLoanPage } from '@/features/portfolio/portfolio-pages';
 import { ClientsPage, ClientPage } from '@/features/clients/clients-pages';
 import { type ReactNode, useEffect } from 'react';
@@ -136,6 +137,7 @@ export function App() {
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
       <UpdatePrompt />
+      <MobileContextualHelp />
     </BrowserRouter>
   );
 }

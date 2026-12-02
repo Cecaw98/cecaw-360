@@ -44,6 +44,9 @@ describe('administration et Kanban projet', () => {
   it('modifie un seuil avec audit, détecte un écrasement concurrent et refuse les valeurs invalides', async () => {
     const list = await get(ctx.app, adf, '/api/v1/admin/settings');
     expect(list.statusCode).toBe(200);
+    const revision = list
+      .json()
+      .items.find((x: { code: string }) => x.code === 'MAX_GPS_DISTANCE_METERS').revision;
     const old = list
       .json()
       .items.find((x: { code: string }) => x.code === 'MAX_GPS_DISTANCE_METERS').value;
@@ -53,7 +56,12 @@ describe('administration et Kanban projet', () => {
         await send(
           adf,
           url,
-          { expectedValue: old, value: old + 1, reason: 'Essai de configuration' },
+          {
+            expectedRevision: revision,
+            expectedValue: old,
+            value: old + 1,
+            reason: 'Essai de configuration',
+          },
           'PUT',
         )
       ).statusCode,
@@ -63,14 +71,30 @@ describe('administration et Kanban projet', () => {
         await send(
           adf,
           url,
-          { expectedValue: old, value: old + 2, reason: 'Modification concurrente' },
+          {
+            expectedRevision: revision,
+            expectedValue: old,
+            value: old + 2,
+            reason: 'Modification concurrente',
+          },
           'PUT',
         )
       ).statusCode,
     ).toBe(409);
     expect(
-      (await send(adf, url, { expectedValue: old + 1, value: -1, reason: 'Essai invalide' }, 'PUT'))
-        .statusCode,
+      (
+        await send(
+          adf,
+          url,
+          {
+            expectedRevision: revision + 1,
+            expectedValue: old + 1,
+            value: -1,
+            reason: 'Essai invalide',
+          },
+          'PUT',
+        )
+      ).statusCode,
     ).toBe(400);
     expect(
       await ctx.prisma.auditEvent.count({ where: { action: 'THRESHOLD_UPDATED' } }),
@@ -80,7 +104,12 @@ describe('administration et Kanban projet', () => {
         await send(
           adf,
           url,
-          { expectedValue: old + 1, value: old, reason: 'Restauration du réglage de test' },
+          {
+            expectedRevision: revision + 1,
+            expectedValue: old + 1,
+            value: old,
+            reason: 'Restauration du réglage de test',
+          },
           'PUT',
         )
       ).statusCode,

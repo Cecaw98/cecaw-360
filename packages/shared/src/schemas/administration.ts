@@ -13,6 +13,7 @@ export const thresholdUpdateSchema = z
   .object({
     value: z.number().int().min(1).max(1_000_000),
     expectedValue: z.number().int(),
+    expectedRevision: z.number().int().min(0),
     reason: z.string().trim().min(3).max(1000),
   })
   .strict();
@@ -24,6 +25,10 @@ export const thresholdSettingSchema = z.object({
   value: z.number().int(),
   provisional: z.boolean(),
   decision: z.string(),
+  revision: z.number().int(),
+  min: z.number().int(),
+  max: z.number().int(),
+  category: z.string(),
 });
 export type ThresholdSettingView = z.infer<typeof thresholdSettingSchema>;
 export const thresholdParamSchema = z.object({ code: z.enum(THRESHOLD_CODES) });

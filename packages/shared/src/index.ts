@@ -19,6 +19,7 @@ export * from './workflows/action';
 export * from './schemas/actions';
 export * from './workflows/recovery';
 export * from './schemas/recovery';
+export * from './schemas/field-positions';
 export * from './kpis/index';
 export * from './kpis/pivot';
 export * from './schemas/dashboards';
@@ -33,3 +34,7 @@ export * from './schemas/administration';
 export * from './schemas/client-records';
 
 export * from './schemas/role-admin';
+
+export * from './schemas/organization-admin';
+
+export * from './help/catalog';
