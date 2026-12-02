@@ -1194,3 +1194,26 @@ model IdempotencyRecord {
   @@unique([userId, key])
   @@index([expiresAt])
 }
+
+/// Tâches de réalisation du projet CECAW 360 (administration globale, sans donn?es clients).
+model ProjectTask {
+  module String @default("Général") @db.VarChar(80)
+  platforms String[] @default(["TRANSVERSE"])
+  tags String[] @default([])
+  id             String    @id @default(uuid()) @db.Uuid
+  title          String    @db.VarChar(200)
+  description    String    @default("")
+  ownerLabel     String    @default("") @db.VarChar(120)
+  status         String    @default("TODO") @db.VarChar(20)
+  priority       String    @default("NORMAL") @db.VarChar(10)
+  dueDate        DateTime? @db.Date
+  revision       Int       @default(1)
+  idempotencyKey String    @unique @db.Uuid
+  creationHash   String    @db.VarChar(64)
+  createdById    String    @db.Uuid
+  updatedById    String    @db.Uuid
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+}

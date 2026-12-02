@@ -9,6 +9,7 @@ import {
   type PrismaClient,
   createPrismaClient,
   isProtectionViolation,
+  resetTestDatabase,
 } from '../src/index.ts';
 
 loadRootEnv();
@@ -30,8 +31,9 @@ async function counts() {
 
 beforeAll(async () => {
   await assertDatabaseKind(url, 'TEST');
+  await resetTestDatabase(url);
   prisma = createPrismaClient(url);
-  await runSeed({ url, profile: 'small', quiet: true });
+  await runSeed({ url, profile: 'small', quiet: true, anchor: 'today' });
 });
 
 afterAll(async () => {
@@ -59,7 +61,7 @@ describe("Garde d'environnement", () => {
 describe('Seed de démonstration', () => {
   it('est idempotent : une seconde exécution ne crée aucun doublon', async () => {
     const before = await counts();
-    await runSeed({ url, profile: 'small', quiet: true });
+    await runSeed({ url, profile: 'small', quiet: true, anchor: 'today' });
     expect(await counts()).toEqual(before);
   });
 
@@ -79,8 +81,26 @@ describe('Seed de démonstration', () => {
       (await prisma.clientReference.findMany()).map((c) => [c.id, c.agencyId]),
     );
     const prospects = new Map((await prisma.prospect.findMany()).map((p) => [p.id, p.agencyId]));
+    const guarantees = new Map(
+      (await prisma.guaranteeReference.findMany({ include: { loan: true } })).map((g) => [
+        g.id,
+        g.loan.agencyId,
+      ]),
+    );
+    const guarantors = new Map(
+      (await prisma.guarantorReference.findMany({ include: { loan: true } })).map((g) => [
+        g.id,
+        g.loan.agencyId,
+      ]),
+    );
+    const owners = {
+      CLIENT: clients,
+      PROSPECT: prospects,
+      GUARANTEE: guarantees,
+      GUARANTOR: guarantors,
+    };
     for (const l of locations) {
-      const owner = l.ownerType === 'CLIENT' ? clients.get(l.ownerId) : prospects.get(l.ownerId);
+      const owner = owners[l.ownerType].get(l.ownerId);
       expect(owner, `propriétaire du lieu ${l.id}`).toBe(l.agencyId);
     }
   });
