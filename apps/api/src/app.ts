@@ -45,6 +45,7 @@ import { NotificationsService } from './modules/notifications/notifications.serv
 import { dashboardsRoutes } from './modules/dashboards/dashboards.routes.js';
 import { DashboardsService } from './modules/dashboards/dashboards.service.js';
 import { KpisService } from './modules/dashboards/kpis.service.js';
+import { KpiPivotService } from './modules/dashboards/kpi-pivot.service.js';
 import { exportsRoutes } from './modules/exports/exports.routes.js';
 import { ExportsService } from './modules/exports/exports.service.js';
 import { recoveryRoutes } from './modules/recovery/recovery.routes.js';
@@ -222,8 +223,10 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         idempotency: new IdempotencyService(prisma),
       });
       const kpis = new KpisService(prisma, recovery);
+      const pivot = new KpiPivotService(prisma, kpis);
       await api.register(dashboardsRoutes, {
         kpis,
+        pivot,
         dashboards: new DashboardsService(prisma, kpis, recovery),
       });
       await api.register(exportsRoutes, {
@@ -234,6 +237,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
           recovery,
           audit,
           config.APP_MODE === 'DEMO',
+          pivot,
         ),
       });
       await api.register(actionsRoutes, {

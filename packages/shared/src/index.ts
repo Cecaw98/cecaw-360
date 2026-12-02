@@ -20,6 +20,7 @@ export * from './schemas/actions';
 export * from './workflows/recovery';
 export * from './schemas/recovery';
 export * from './kpis/index';
+export * from './kpis/pivot';
 export * from './schemas/dashboards';
 export * from './schemas/exports';
 export * from './schemas/search';

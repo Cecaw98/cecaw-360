@@ -8,6 +8,7 @@ import {
   doualaLocalToIso,
 } from '@cecaw/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/form-controls';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { ErrorState, Loading, PageHeader } from '@/components/ui/states';
 import { useSession } from '@/features/auth/use-session';
 import { KpiCard, useKpiQuery } from '@/features/kpis/kpi-card';
+import { KpiPivot } from '@/features/kpis/kpi-pivot';
 import { useAssignableAgents, useMissionTypes } from '@/features/missions/api';
 
 const addDays = (day: string, n: number) =>
@@ -32,14 +34,17 @@ export default function KpisPage() {
   const [domain, setDomain] = useState('');
   const types = useMissionTypes();
   const agents = useAssignableAgents(agencyId || undefined);
-  const kpis = useKpiQuery({
+  const [view, setView] = useState<'cards' | 'pivot'>('cards');
+  const filters = {
     from: doualaLocalToIso(fromDay, '00:00'),
     to: doualaLocalToIso(addDays(toDay, 1), '00:00'),
     agencyId,
     agentId,
     missionTypeId,
     domain,
-  });
+  };
+  const kpis = useKpiQuery(filters);
+  const activeFilters = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
   const names = new Map((session?.user.agencyScope ?? []).map((a) => [a.id, a.name]));
 
   return (
@@ -126,7 +131,28 @@ export default function KpisPage() {
           </Select>
         </div>
       </Card>
-      {kpis.isPending ? (
+      <div className="flex gap-2" role="group" aria-label="Présentation des indicateurs">
+        {(
+          [
+            ['cards', 'Fiches'],
+            ['pivot', 'Tableau croisé'],
+          ] as const
+        ).map(([v, label]) => (
+          <Button
+            key={v}
+            type="button"
+            size="sm"
+            variant={view === v ? 'primary' : 'secondary'}
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {view === 'pivot' ? (
+        <KpiPivot filters={activeFilters} />
+      ) : kpis.isPending ? (
         <Loading />
       ) : kpis.isError ? (
         <ErrorState error={kpis.error} />

@@ -14,7 +14,10 @@ import {
   type ExportQuery,
   INSTITUTION_NAME,
   KPI_DEFINITIONS,
+  KPI_PIVOT_DIMENSION_LABELS,
+  KPI_PIVOT_STATUS_LABELS,
   KPI_STATUS_LABELS,
+  type KpiPivotCell,
   type KpiCode,
   type KpiResult,
   LATE_ELIGIBLE,
@@ -36,6 +39,7 @@ import type { AuthUser } from '../../types.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { actionScopeWhere } from '../actions/actions.policy.js';
 import type { DashboardsService } from '../dashboards/dashboards.service.js';
+import type { KpiPivotService } from '../dashboards/kpi-pivot.service.js';
 import type { MissionsRepository } from '../missions/missions.repository.js';
 import { missionScopeWhere } from '../missions/missions.policy.js';
 import type { RecoveryService } from '../recovery/recovery.service.js';
@@ -58,6 +62,7 @@ const READ_PERMISSION: Record<ExportKind, PermissionResource> = {
   'overdue-actions': 'action',
   'agency-results': 'dashboard',
   debtors: 'debtor',
+  'kpi-pivot': 'dashboard',
 };
 
 const RESULT_CODES: KpiCode[] = [
@@ -88,6 +93,7 @@ export class ExportsService {
     private readonly recovery: Pick<RecoveryService, 'debtors'>,
     private readonly audit: AuditService,
     private readonly demo: boolean,
+    private readonly pivot: Pick<KpiPivotService, 'pivot'>,
   ) {}
 
   private assertAllowed(user: AuthUser, kind: ExportKind, agencyId?: string) {
@@ -155,7 +161,9 @@ export class ExportsService {
           ? await this.overdueActions(user, q)
           : kind === 'agency-results'
             ? await this.agencyResults(user, q, format)
-            : await this.debtors(user, q);
+            : kind === 'kpi-pivot'
+              ? await this.kpiPivot(user, q)
+              : await this.debtors(user, q);
     await this.prisma.$transaction((tx) =>
       this.audit.appendWithin(tx, {
         actorId: user.id,
@@ -445,6 +453,60 @@ export class ExportsService {
       );
       doc.end();
     });
+  }
+
+  // ------------------------------------------------------------------ tableau croisé (D-041)
+  private async kpiPivot(user: AuthUser, q: ExportQuery): Promise<ExportFile> {
+    const w = this.window(q);
+    const rows = q.rows ?? 'agency';
+    const data = await this.pivot.pivot(user, {
+      rows,
+      codes: RESULT_CODES,
+      from: w.from.toISOString(),
+      to: w.to.toISOString(),
+      ...(q.agencyId ? { agencyId: q.agencyId } : {}),
+      ...(q.agentId ? { agentId: q.agentId } : {}),
+      ...(q.missionTypeId ? { missionTypeId: q.missionTypeId } : {}),
+      ...(q.domain ? { domain: q.domain } : {}),
+      ...(q.snapshotDate ? { snapshotDate: q.snapshotDate } : {}),
+    });
+    const header = await this.header(
+      user,
+      'kpi-pivot',
+      q,
+      w.label,
+      `Indicateurs K01 à K10 calculés depuis la base CECAW 360 par ${KPI_PIVOT_DIMENSION_LABELS[rows].toLowerCase()} ; total recalculé sur l’ensemble, jamais additionné (D-041)`,
+    );
+    const text = (c: KpiPivotCell | undefined, unit: 'PERCENT' | 'COUNT') => {
+      if (!c) return '';
+      if (c.status !== 'OK' || c.value === null) return KPI_PIVOT_STATUS_LABELS[c.status];
+      return unit === 'PERCENT' ? `${String(c.value).replace('.', ',')} %` : String(c.value);
+    };
+    const columns = [KPI_PIVOT_DIMENSION_LABELS[rows]];
+    for (const c of data.columns)
+      columns.push(`${c.code} ${c.name}`, `${c.code} numérateur / dénominateur`);
+    const line = (label: string, cells: Record<string, KpiPivotCell>) => [
+      label,
+      ...data.columns.flatMap((c) => {
+        const cell = cells[c.code];
+        return [
+          text(cell, c.unit),
+          cell && cell.status !== 'NON_VENTILABLE'
+            ? `${cell.numerator ?? ''} / ${cell.denominator ?? ''}`
+            : '',
+        ];
+      }),
+    ];
+    const body = toCsv(header, columns, [
+      ...data.rows.map((r) => line(r.label, r.cells)),
+      line('Total (recalculé)', data.total.cells),
+    ]);
+    return {
+      filename: `tableau-croise-${rows}-${doualaDayKey(w.from)}.csv`,
+      contentType: 'text/csv; charset=utf-8',
+      body,
+      rows: data.rows.length,
+    };
   }
 
   // ------------------------------------------------------------------ débiteurs

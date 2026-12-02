@@ -2,6 +2,8 @@
 // le périmètre d'agence filtre chaque agrégat (règle 1).
 import {
   agenciesDashboardSchema,
+  kpiPivotQuerySchema,
+  kpiPivotResponseSchema,
   kpiQuerySchema,
   kpiResultSchema,
   overviewResponseSchema,
@@ -14,6 +16,7 @@ import { unauthenticated } from '../../lib/errors.js';
 import { errorResponses } from '../../lib/openapi.js';
 import { requirePermission } from '../../middleware/authorize.js';
 import type { DashboardsService } from './dashboards.service.js';
+import type { KpiPivotService } from './kpi-pivot.service.js';
 import type { KpisService } from './kpis.service.js';
 
 const userOf = (r: FastifyRequest) => {
@@ -23,8 +26,9 @@ const userOf = (r: FastifyRequest) => {
 
 export const dashboardsRoutes: FastifyPluginAsyncZod<{
   kpis: KpisService;
+  pivot: KpiPivotService;
   dashboards: DashboardsService;
-}> = async (app, { kpis, dashboards }) => {
+}> = async (app, { kpis, pivot, dashboards }) => {
   app.get(
     '/dashboard/kpis',
     {
@@ -41,6 +45,21 @@ export const dashboardsRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (request) => ({ items: await kpis.compute(userOf(request), request.query) }),
+  );
+
+  app.get(
+    '/dashboard/kpis/pivot',
+    {
+      preHandler: [app.authenticate, requirePermission('dashboard', 'read')],
+      schema: {
+        tags: ['Tableaux de bord'],
+        summary:
+          'Tableau croisé K01 à K10 par agence, agent, domaine, type de mission, semaine ou mois ; total recalculé, jamais additionné (D-041)',
+        querystring: kpiPivotQuerySchema,
+        response: { 200: kpiPivotResponseSchema, ...errorResponses(400, 401, 403, 422) },
+      },
+    },
+    (request) => pivot.pivot(userOf(request), request.query),
   );
 
   const auth = [app.authenticate, requirePermission('dashboard', 'read')];
