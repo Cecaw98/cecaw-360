@@ -103,6 +103,8 @@ const AGENT_TERRAIN: PermissionCode[] = [
   'client:read:AGENCY',
   'loan:read:AGENCY',
   'guarantee:read:AGENCY',
+  // D-041 : garanties et cautions déclarées sur le terrain, dans l'agence du crédit.
+  'guarantee:create:AGENCY',
   'prospect:create:OWN',
   'prospect:read:OWN',
   'prospect:update:OWN',
@@ -158,6 +160,7 @@ const SUPERVISEUR: PermissionCode[] = [
   'action:update:AGENCY',
   'action:verify:AGENCY',
   'export:create:AGENCY',
+  'guarantee:create:AGENCY',
 ];
 
 const CHEF_AGENCE: PermissionCode[] = [...SUPERVISEUR, 'location:update:AGENCY'];

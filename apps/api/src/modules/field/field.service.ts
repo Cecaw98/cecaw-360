@@ -1,4 +1,8 @@
-import type { ClientPlacesCreate } from '@cecaw/shared';
+import type {
+  ClientPlacesCreate,
+  GuaranteeCreateParsed,
+  GuarantorCreateParsed,
+} from '@cecaw/shared';
 // Prospects et lieux saisis sur le terrain (scénario 1, F-013, §3.6).
 // - Lieux polymorphiques : le propriétaire est validé et son agence impose celle du lieu ;
 // - toute modification d'un lieu est motivée et historisée (LocationHistory, ajout seul) ;
@@ -317,6 +321,169 @@ export class FieldService {
       ipAddress: meta.ipAddress,
     });
     return { id: clientId, items };
+  }
+
+  // ----------------------------------------------------- garanties et cautions (D-041)
+
+  /**
+   * Crédit sur lequel l'utilisateur peut déclarer une garantie ou une caution : permission
+   * guarantee:create ET lecture du crédit, dans l'agence du crédit ; lieux éventuels soumis à
+   * location:create. Hors périmètre : 404, sans révéler l'existence du crédit.
+   */
+  private async declarableLoan(tx: Tx, user: AuthUser, loanId: string, withPlaces: boolean) {
+    const gs = grantedScope(user.permissions, 'guarantee', 'create');
+    const ls = grantedScope(user.permissions, 'loan', 'read');
+    if (!gs) throw forbidden('Votre profil ne permet pas de déclarer une garantie ou une caution.');
+    const loan = await tx.loanReference.findUnique({
+      where: { id: loanId },
+      select: { id: true, agencyId: true, clientId: true, client: { select: { agencyId: true } } },
+    });
+    if (
+      !loan ||
+      !ls ||
+      loan.agencyId !== loan.client.agencyId ||
+      !accessibleAgencyIds(user, gs).includes(loan.agencyId) ||
+      !accessibleAgencyIds(user, ls).includes(loan.agencyId)
+    )
+      throw notFound('Crédit introuvable ou hors de votre périmètre.');
+    if (withPlaces) {
+      const ps = grantedScope(user.permissions, 'location', 'create');
+      if (!ps || !accessibleAgencyIds(user, ps).includes(loan.agencyId))
+        throw forbidden('Votre profil ne permet pas d’enregistrer des lieux pour ce crédit.');
+    }
+    return loan;
+  }
+
+  /** Référence lisible d'une déclaration terrain : CECAW-GA-AAAA-000001 / CECAW-CA-AAAA-000001. */
+  private async declaredReference(tx: Tx, kind: 'GA' | 'CA', recordedAtDevice: string) {
+    const seq =
+      kind === 'GA'
+        ? await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('guarantee_declared_seq') AS n`
+        : await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('guarantor_declared_seq') AS n`;
+    const year = new Date(recordedAtDevice).getUTCFullYear();
+    return `CECAW-${kind}-${year}-${String(seq[0]!.n).padStart(6, '0')}`;
+  }
+
+  /** Les trois horodatages (règle 5) : terminal, réception serveur, synchronisation hors ligne. */
+  private stamps(input: { recordedAtDevice: string; offlineQueued?: boolean }) {
+    const now = new Date();
+    return {
+      recordedAtDevice: new Date(input.recordedAtDevice),
+      receivedAtServer: now,
+      syncedAtServer: input.offlineQueued ? now : null,
+    };
+  }
+
+  async createGuarantee(
+    tx: Tx,
+    user: AuthUser,
+    loanId: string,
+    input: GuaranteeCreateParsed,
+    meta: Meta,
+  ) {
+    const loan = await this.declarableLoan(tx, user, loanId, input.locations.length > 0);
+    const stamps = this.stamps(input);
+    const g = await tx.guaranteeReference.create({
+      data: {
+        sourceSystem: 'CECAW360',
+        sourceGuaranteeId: await this.declaredReference(tx, 'GA', input.recordedAtDevice),
+        loanId: loan.id,
+        ownerClientId: input.ownedByBorrower ? loan.clientId : null,
+        guaranteeType: input.guaranteeType,
+        description: input.description || null,
+        addressText: input.addressText || null,
+        snapshotAt: stamps.receivedAtServer,
+        declaredById: user.id,
+        ...stamps,
+      },
+    });
+    const locations = [];
+    for (const place of input.locations)
+      locations.push(
+        await this.createLocationIn(tx, user, 'GUARANTEE', g.id, loan.agencyId, place, meta),
+      );
+    await this.audit.appendWithin(tx, {
+      actorId: user.id,
+      action: 'GUARANTEE_DECLARED',
+      entityType: 'GuaranteeReference',
+      entityId: g.id,
+      agencyId: loan.agencyId,
+      after: {
+        loanId: loan.id,
+        guaranteeType: g.guaranteeType,
+        locations: locations.length,
+        recordedAtDevice: input.recordedAtDevice,
+        offlineQueued: !!input.offlineQueued,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return {
+      id: g.id,
+      reference: g.sourceGuaranteeId,
+      type: g.guaranteeType,
+      description: g.description,
+      addressText: g.addressText,
+      locations,
+      origin: 'FIELD_DECLARED' as const,
+      declaredAt: g.recordedAtDevice!.toISOString(),
+      declaredBy: `${user.firstName} ${user.lastName}`,
+    };
+  }
+
+  async createGuarantor(
+    tx: Tx,
+    user: AuthUser,
+    loanId: string,
+    input: GuarantorCreateParsed,
+    meta: Meta,
+  ) {
+    const loan = await this.declarableLoan(tx, user, loanId, input.locations.length > 0);
+    const stamps = this.stamps(input);
+    const g = await tx.guarantorReference.create({
+      data: {
+        sourceSystem: 'CECAW360',
+        sourceGuarantorId: await this.declaredReference(tx, 'CA', input.recordedAtDevice),
+        loanId: loan.id,
+        name: input.name,
+        phone: input.phone || null,
+        description: input.description || null,
+        declaredById: user.id,
+        ...stamps,
+      },
+    });
+    const locations = [];
+    for (const place of input.locations)
+      locations.push(
+        await this.createLocationIn(tx, user, 'GUARANTOR', g.id, loan.agencyId, place, meta),
+      );
+    // Aucune donnée personnelle de la caution dans le journal : identifiants et compteurs seuls.
+    await this.audit.appendWithin(tx, {
+      actorId: user.id,
+      action: 'GUARANTOR_DECLARED',
+      entityType: 'GuarantorReference',
+      entityId: g.id,
+      agencyId: loan.agencyId,
+      after: {
+        loanId: loan.id,
+        locations: locations.length,
+        recordedAtDevice: input.recordedAtDevice,
+        offlineQueued: !!input.offlineQueued,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return {
+      id: g.id,
+      reference: g.sourceGuarantorId,
+      name: g.name,
+      phone: g.phone,
+      description: g.description,
+      locations,
+      origin: 'FIELD_DECLARED' as const,
+      declaredAt: g.recordedAtDevice!.toISOString(),
+      declaredBy: `${user.firstName} ${user.lastName}`,
+    };
   }
 
   async updateLocation(

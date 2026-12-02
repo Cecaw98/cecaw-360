@@ -57,6 +57,21 @@ type Operation =
       clientId: string;
       loanId: string;
       v: Record<string, string>;
+    }
+  | {
+      entity: 'GUARANTEE';
+      existingId: string | null;
+      agencyId: string;
+      loanId: string;
+      ownerClientId: string | null;
+      v: Record<string, string>;
+    }
+  | {
+      entity: 'GUARANTOR';
+      existingId: string | null;
+      agencyId: string;
+      loanId: string;
+      v: Record<string, string>;
     };
 
 interface Analysis {
@@ -78,6 +93,10 @@ const REJECT = {
   UNKNOWN_LOAN: 'Crédit inconnu pour cette source : importez d’abord le fichier des crédits.',
   SNAPSHOT_ROW_EXISTS: 'Ce crédit figure déjà dans le snapshot de cette date (jamais remplacé).',
   STALE_DATA: 'Les données en base sont plus récentes que cette date d’arrêté.',
+  LOAN_CHANGED:
+    'Cette garantie ou caution est déjà rattachée à un autre crédit : à traiter manuellement.',
+  UNKNOWN_OWNER:
+    'Client propriétaire inconnu pour cette source : importez d’abord le fichier des clients.',
 } as const;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -209,6 +228,17 @@ export class ImportsService {
             v,
           });
       }
+    } else if (input.entityType === 'GUARANTEE' || input.entityType === 'GUARANTOR') {
+      await this.analyseGuarantees(
+        db,
+        input.entityType,
+        source,
+        snapshot,
+        scope,
+        valid,
+        operations,
+        out,
+      );
     } else {
       const loans = new Map(
         (
@@ -252,6 +282,95 @@ export class ImportsService {
       operations,
       rejects,
     };
+  }
+
+  /** D-041 : garanties et cautions, rattachées à un crédit déjà importé de la même source. */
+  private async analyseGuarantees(
+    db: Db,
+    entity: 'GUARANTEE' | 'GUARANTOR',
+    source: ImportRequest['sourceSystem'],
+    snapshot: Date,
+    scope: Set<string>,
+    valid: { row: ImportRow; v: Record<string, string> }[],
+    operations: Operation[],
+    out: (row: ImportRow, code: keyof typeof REJECT, agencyId: string | null) => void,
+  ) {
+    const loans = new Map(
+      (
+        await db.loanReference.findMany({
+          where: {
+            sourceSystem: source,
+            sourceLoanId: { in: valid.map((x) => x.v.identifiant_credit!) },
+          },
+          select: { id: true, sourceLoanId: true, agencyId: true },
+        })
+      ).map((l) => [l.sourceLoanId, l]),
+    );
+    const ids = valid.map(
+      (x) => x.v[entity === 'GUARANTEE' ? 'identifiant_garantie' : 'identifiant_caution']!,
+    );
+    const existing = new Map<string, { id: string; loanId: string; snapshotAt: Date | null }>(
+      entity === 'GUARANTEE'
+        ? (
+            await db.guaranteeReference.findMany({
+              where: { sourceSystem: source, sourceGuaranteeId: { in: ids } },
+              select: { id: true, sourceGuaranteeId: true, loanId: true, snapshotAt: true },
+            })
+          ).map((g) => [g.sourceGuaranteeId, g])
+        : (
+            await db.guarantorReference.findMany({
+              where: { sourceSystem: source, sourceGuarantorId: { in: ids } },
+              select: { id: true, sourceGuarantorId: true, loanId: true, snapshotAt: true },
+            })
+          ).map((g) => [g.sourceGuarantorId, g]),
+    );
+    const owners =
+      entity === 'GUARANTEE'
+        ? new Map(
+            (
+              await db.clientReference.findMany({
+                where: {
+                  sourceSystem: source,
+                  sourceClientId: {
+                    in: valid
+                      .map((x) => x.v.identifiant_client_proprietaire)
+                      .filter((x): x is string => !!x),
+                  },
+                },
+                select: { id: true, sourceClientId: true },
+              })
+            ).map((c) => [c.sourceClientId, c.id]),
+          )
+        : new Map<string, string>();
+    valid.forEach(({ row, v }, i) => {
+      const loan = loans.get(v.identifiant_credit!);
+      const found = existing.get(ids[i]!);
+      const ownerRef = v.identifiant_client_proprietaire;
+      if (!loan) out(row, 'UNKNOWN_LOAN', null);
+      else if (!scope.has(loan.agencyId)) out(row, 'AGENCY_OUT_OF_SCOPE', loan.agencyId);
+      else if (found && found.loanId !== loan.id) out(row, 'LOAN_CHANGED', loan.agencyId);
+      else if (found?.snapshotAt && found.snapshotAt > snapshot)
+        out(row, 'STALE_DATA', loan.agencyId);
+      else if (entity === 'GUARANTEE' && ownerRef && !owners.has(ownerRef))
+        out(row, 'UNKNOWN_OWNER', loan.agencyId);
+      else if (entity === 'GUARANTEE')
+        operations.push({
+          entity,
+          existingId: found?.id ?? null,
+          agencyId: loan.agencyId,
+          loanId: loan.id,
+          ownerClientId: ownerRef ? owners.get(ownerRef)! : null,
+          v,
+        });
+      else
+        operations.push({
+          entity,
+          existingId: found?.id ?? null,
+          agencyId: loan.agencyId,
+          loanId: loan.id,
+          v,
+        });
+    });
   }
 
   private reject(
@@ -414,6 +533,45 @@ export class ImportsService {
               sourceSystem: source,
               sourceClientId: op.v.identifiant_client!,
               agencyId: op.agencyId,
+            },
+          });
+      } else if (op.entity === 'GUARANTEE') {
+        const data = {
+          guaranteeType: op.v.type_garantie!,
+          description: op.v.description ?? null,
+          addressText: op.v.adresse ?? null,
+          ownerClientId: op.ownerClientId,
+          snapshotAt: snapshot,
+          importBatchId,
+        };
+        if (op.existingId)
+          await tx.guaranteeReference.update({ where: { id: op.existingId }, data });
+        else
+          await tx.guaranteeReference.create({
+            data: {
+              ...data,
+              sourceSystem: source,
+              sourceGuaranteeId: op.v.identifiant_garantie!,
+              loanId: op.loanId,
+            },
+          });
+      } else if (op.entity === 'GUARANTOR') {
+        const data = {
+          name: op.v.nom!,
+          phone: op.v.telephone ?? null,
+          description: op.v.description ?? null,
+          snapshotAt: snapshot,
+          importBatchId,
+        };
+        if (op.existingId)
+          await tx.guarantorReference.update({ where: { id: op.existingId }, data });
+        else
+          await tx.guarantorReference.create({
+            data: {
+              ...data,
+              sourceSystem: source,
+              sourceGuarantorId: op.v.identifiant_caution!,
+              loanId: op.loanId,
             },
           });
       } else if (op.entity === 'LOAN') {

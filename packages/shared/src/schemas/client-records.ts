@@ -32,6 +32,42 @@ export const clientRecordSchema = clientSummarySchema.extend({
   sourceSnapshotAt: z.string().nullable(),
   locations: z.array(referenceLocationSchema),
 });
+/**
+ * Origine d'une garantie ou d'une caution (D-041) : référence importée du système bancaire, ou
+ * déclaration terrain CECAW 360 non rapprochée. Les deux ne sont jamais fusionnées.
+ */
+export const GUARANTEE_ORIGINS = ['IMPORTED', 'FIELD_DECLARED'] as const;
+export const GUARANTEE_ORIGIN_LABELS: Record<(typeof GUARANTEE_ORIGINS)[number], string> = {
+  IMPORTED: 'Référence importée',
+  FIELD_DECLARED: 'Déclarée sur le terrain, non rapprochée du système bancaire',
+};
+const originFields = {
+  origin: z.enum(GUARANTEE_ORIGINS),
+  /** Horodatage de saisie sur le terminal, pour une déclaration terrain. */
+  declaredAt: z.string().nullable(),
+  declaredBy: z.string().nullable(),
+};
+export const guaranteeRecordSchema = z.object({
+  id: z.uuid(),
+  reference: z.string(),
+  type: z.string(),
+  description: z.string().nullable(),
+  addressText: z.string().nullable(),
+  locations: z.array(referenceLocationSchema),
+  ...originFields,
+});
+export const guarantorRecordSchema = z.object({
+  id: z.uuid(),
+  reference: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  description: z.string().nullable(),
+  locations: z.array(referenceLocationSchema),
+  ...originFields,
+});
+export type GuaranteeRecord = z.infer<typeof guaranteeRecordSchema>;
+export type GuarantorRecord = z.infer<typeof guarantorRecordSchema>;
+
 export const loanRecordSchema = z.object({
   id: z.uuid(),
   sourceSystem: z.string(),
@@ -40,26 +76,8 @@ export const loanRecordSchema = z.object({
   loanStatus: z.string(),
   daysPastDue: z.number().int(),
   snapshotAt: z.string(),
-  guarantees: z.array(
-    z.object({
-      id: z.uuid(),
-      reference: z.string(),
-      type: z.string(),
-      description: z.string().nullable(),
-      addressText: z.string().nullable(),
-      locations: z.array(referenceLocationSchema),
-    }),
-  ),
-  guarantors: z.array(
-    z.object({
-      id: z.uuid(),
-      reference: z.string(),
-      name: z.string(),
-      phone: z.string().nullable(),
-      description: z.string().nullable(),
-      locations: z.array(referenceLocationSchema),
-    }),
-  ),
+  guarantees: z.array(guaranteeRecordSchema),
+  guarantors: z.array(guarantorRecordSchema),
 });
 export const clientPlaceSchema = z
   .object({
@@ -121,3 +139,50 @@ export type PortfolioQuery = z.infer<typeof portfolioQuerySchema>;
 export type PortfolioLoanSummary = z.infer<typeof portfolioLoanSummarySchema>;
 export type PortfolioLoan = z.infer<typeof portfolioLoanSchema>;
 export type PortfolioStats = z.infer<typeof portfolioStatsSchema>;
+
+// ------------------------------------------------------------ saisie terrain (D-041)
+
+const placeShape = {
+  addressText: z.string().trim().min(3).max(300),
+  neighborhood: z.string().trim().max(120).optional(),
+  city: z.string().trim().max(120).optional(),
+  description: z.string().trim().max(300).optional(),
+  gps: gpsCaptureSchema.optional(),
+};
+const guaranteePlaceSchema = z
+  .object({ locationType: z.enum(['GUARANTEE', 'OTHER']), ...placeShape })
+  .strict();
+const guarantorPlaceSchema = z
+  .object({ locationType: z.enum(['GUARANTOR_HOME', 'BUSINESS', 'OTHER']), ...placeShape })
+  .strict();
+
+const declaration = {
+  recordedAtDevice: z.iso.datetime({ offset: true }),
+  /** Vrai si la saisie a transité par la file hors connexion (horodatage de synchronisation). */
+  offlineQueued: z.boolean().optional(),
+};
+
+export const guaranteeCreateSchema = z
+  .object({
+    ...declaration,
+    guaranteeType: z.string().trim().min(2, 'Type de garantie obligatoire.').max(50),
+    description: z.string().trim().max(500).optional(),
+    addressText: z.string().trim().max(300).optional(),
+    /** Le bien appartient au titulaire du crédit (sinon : à un tiers, décrit en description). */
+    ownedByBorrower: z.boolean().default(true),
+    locations: z.array(guaranteePlaceSchema).max(3).default([]),
+  })
+  .strict();
+export const guarantorCreateSchema = z
+  .object({
+    ...declaration,
+    name: z.string().trim().min(2, 'Nom de la caution obligatoire.').max(200),
+    phone: z.string().trim().max(30).optional(),
+    description: z.string().trim().max(500).optional(),
+    locations: z.array(guarantorPlaceSchema).max(3).default([]),
+  })
+  .strict();
+export type GuaranteeCreate = z.input<typeof guaranteeCreateSchema>;
+export type GuarantorCreate = z.input<typeof guarantorCreateSchema>;
+export type GuaranteeCreateParsed = z.infer<typeof guaranteeCreateSchema>;
+export type GuarantorCreateParsed = z.infer<typeof guarantorCreateSchema>;

@@ -5,7 +5,13 @@
 // Ce module ne fait que des contrôles de forme (sans base de données) ; les contrôles de
 // cohérence (agence connue, périmètre, client existant…) sont faits par l'API.
 
-export const IMPORT_ENTITY_TYPES = ['CLIENT', 'LOAN', 'DEBTOR_SNAPSHOT'] as const;
+export const IMPORT_ENTITY_TYPES = [
+  'CLIENT',
+  'LOAN',
+  'DEBTOR_SNAPSHOT',
+  'GUARANTEE',
+  'GUARANTOR',
+] as const;
 export type ImportEntityType = (typeof IMPORT_ENTITY_TYPES)[number];
 
 export const IMPORT_SOURCE_SYSTEMS = ['CLOUDBANK', 'AUXOBANK'] as const;
@@ -18,6 +24,8 @@ export const IMPORT_ENTITY_LABELS: Record<ImportEntityType, string> = {
   CLIENT: 'Clients',
   LOAN: 'Crédits',
   DEBTOR_SNAPSHOT: 'Snapshot des débiteurs',
+  GUARANTEE: 'Garanties',
+  GUARANTOR: 'Cautions',
 };
 
 /** Ligne de déclaration obligatoire en tête d'un fichier CSV en mode DEMO. */
@@ -105,7 +113,8 @@ export const IMPORT_COLUMNS: Record<ImportEntityType, Record<string, ColumnSpec>
     encours: {
       required: true,
       kind: 'amount',
-      description: 'Encours en FCFA, positif, 2 décimales au plus (« 1250000.00 » ou « 1 250 000,00 »).',
+      description:
+        'Encours en FCFA, positif, 2 décimales au plus (« 1250000.00 » ou « 1 250 000,00 »).',
       example: '1250000.00',
     },
     statut_credit: {
@@ -150,6 +159,89 @@ export const IMPORT_COLUMNS: Record<ImportEntityType, Record<string, ColumnSpec>
       example: 'Retard 31-90 j (libellé fictif)',
     },
   },
+  // D-041 : garanties et cautions rattachées à un crédit déjà importé.
+  GUARANTEE: {
+    identifiant_garantie: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant unique de la garantie dans le système source.',
+      example: 'CB-IMP-GA-0001',
+    },
+    identifiant_credit: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant du crédit garanti, déjà importé.',
+      example: 'CB-IMP-CR-0001',
+    },
+    type_garantie: {
+      required: true,
+      kind: 'text',
+      max: 50,
+      description: SOURCE_LABEL,
+      example: 'HYPOTHEQUE',
+    },
+    description: {
+      required: false,
+      kind: 'text',
+      max: 500,
+      description: 'Description du bien ou de la sûreté (facultatif).',
+      example: 'Terrain titré de 500 m² (fictif)',
+    },
+    adresse: {
+      required: false,
+      kind: 'text',
+      max: 300,
+      description: 'Adresse ou emplacement du bien (facultatif).',
+      example: 'Quartier Bastos, Yaoundé',
+    },
+    identifiant_client_proprietaire: {
+      required: false,
+      kind: 'text',
+      max: 64,
+      description:
+        'Identifiant du client propriétaire du bien, s’il est client (facultatif ; vide pour un tiers).',
+      example: 'CB-IMP-000001',
+    },
+  },
+  GUARANTOR: {
+    identifiant_caution: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant unique de la caution dans le système source.',
+      example: 'CB-IMP-CA-0001',
+    },
+    identifiant_credit: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant du crédit cautionné, déjà importé.',
+      example: 'CB-IMP-CR-0001',
+    },
+    nom: {
+      required: true,
+      kind: 'text',
+      max: 200,
+      description: 'Nom de la personne caution.',
+      example: 'NGONO Paul (fictif)',
+    },
+    telephone: {
+      required: false,
+      kind: 'text',
+      max: 30,
+      description: 'Téléphone de la caution (facultatif).',
+      example: '+237 000 200 001',
+    },
+    description: {
+      required: false,
+      kind: 'text',
+      max: 500,
+      description: 'Lien avec l’emprunteur ou précision utile (facultatif).',
+      example: 'Frère de l’emprunteur (fictif)',
+    },
+  },
 };
 
 /** Colonne identifiant la ligne (doublons dans un même fichier). */
@@ -157,6 +249,8 @@ export const IMPORT_KEY_COLUMN: Record<ImportEntityType, string> = {
   CLIENT: 'identifiant_client',
   LOAN: 'identifiant_credit',
   DEBTOR_SNAPSHOT: 'identifiant_credit',
+  GUARANTEE: 'identifiant_garantie',
+  GUARANTOR: 'identifiant_caution',
 };
 
 export interface ImportRow {
@@ -352,6 +446,8 @@ const TEMPLATE_SLUG: Record<ImportEntityType, string> = {
   CLIENT: 'clients',
   LOAN: 'credits',
   DEBTOR_SNAPSHOT: 'snapshot_debiteurs',
+  GUARANTEE: 'garanties',
+  GUARANTOR: 'cautions',
 };
 
 const KIND_LABEL: Record<ColumnSpec['kind'], string> = {
@@ -415,7 +511,9 @@ export function buildImportTemplate(
   const row = Object.fromEntries(
     columns.map(([name, c]) => [name, options.example ? c.example : '']),
   );
-  const doc = options.example ? { [IMPORT_FICTITIOUS_JSON_KEY]: true, lignes: [row] } : { lignes: [row] };
+  const doc = options.example
+    ? { [IMPORT_FICTITIOUS_JSON_KEY]: true, lignes: [row] }
+    : { lignes: [row] };
   return {
     filename: `${base}.json`,
     mimeType: 'application/json;charset=utf-8',

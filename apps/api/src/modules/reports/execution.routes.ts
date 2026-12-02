@@ -1,4 +1,8 @@
-import { clientPlacesCreateSchema } from '@cecaw/shared';
+import {
+  clientPlacesCreateSchema,
+  guaranteeCreateSchema,
+  guarantorCreateSchema,
+} from '@cecaw/shared';
 // Routes de l'exécution terrain (module 2) : visites, rapports, preuves, prospects, lieux.
 // Toutes les créations rejouables depuis la file hors connexion exigent un Idempotency-Key.
 import { createHash } from 'node:crypto';
@@ -428,6 +432,44 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
     (req, reply) =>
       idempotent(req, reply, `/clients/${req.params.id}/locations`, req.body, 201, (tx) =>
         deps.field.createClientLocations(tx, userOf(req), req.params.id, req.body, metaOf(req)),
+      ),
+  );
+
+  // D-041 : garanties et cautions déclarées sur le terrain (jamais écrites dans le système
+  // bancaire, jamais fusionnées avec les références importées).
+  app.post(
+    '/loans/:id/guarantees',
+    {
+      preHandler: [app.authenticate, requirePermission('guarantee', 'create')],
+      schema: {
+        tags: ['Clients et prospects'],
+        summary:
+          'Déclarer une garantie sur un crédit (saisie terrain CECAW 360, non rapprochée du système bancaire)',
+        params: uuidParamSchema,
+        body: guaranteeCreateSchema,
+      },
+    },
+    (req, reply) =>
+      idempotent(req, reply, `/loans/${req.params.id}/guarantees`, req.body, 201, (tx) =>
+        deps.field.createGuarantee(tx, userOf(req), req.params.id, req.body, metaOf(req)),
+      ),
+  );
+
+  app.post(
+    '/loans/:id/guarantors',
+    {
+      preHandler: [app.authenticate, requirePermission('guarantee', 'create')],
+      schema: {
+        tags: ['Clients et prospects'],
+        summary:
+          'Déclarer une caution sur un crédit (saisie terrain CECAW 360, non rapprochée du système bancaire)',
+        params: uuidParamSchema,
+        body: guarantorCreateSchema,
+      },
+    },
+    (req, reply) =>
+      idempotent(req, reply, `/loans/${req.params.id}/guarantors`, req.body, 201, (tx) =>
+        deps.field.createGuarantor(tx, userOf(req), req.params.id, req.body, metaOf(req)),
       ),
   );
 

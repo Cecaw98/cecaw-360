@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   IMPORT_COLUMNS,
+  IMPORT_ENTITY_TYPES,
   IMPORT_FICTITIOUS_MARKER,
   IMPORT_MAX_ROWS,
   ImportFileError,
@@ -165,7 +166,7 @@ describe('checkImportRow', () => {
 });
 
 describe('Modèles de chargement (D-039)', () => {
-  const entities = ['CLIENT', 'LOAN', 'DEBTOR_SNAPSHOT'] as const;
+  const entities = IMPORT_ENTITY_TYPES;
   const formats = ['CSV', 'JSON'] as const;
   for (const entity of entities)
     for (const format of formats) {

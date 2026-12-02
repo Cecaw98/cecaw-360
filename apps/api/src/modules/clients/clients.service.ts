@@ -199,7 +199,16 @@ export class ClientsService {
         orderBy: [{ snapshotAt: 'desc' }, { id: 'asc' }],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
-        include: { guarantees: true, guarantors: true },
+        include: {
+          guarantees: {
+            include: { declaredBy: { select: { firstName: true, lastName: true } } },
+            orderBy: { createdAt: 'asc' },
+          },
+          guarantors: {
+            include: { declaredBy: { select: { firstName: true, lastName: true } } },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
       }),
       this.prisma.loanReference.count({ where }),
     ]);
@@ -225,6 +234,19 @@ export class ClientsService {
             },
             select: locationSelect,
           });
+    // D-041 : origine visible ; une déclaration terrain n'est jamais présentée comme bancaire.
+    const origin = (g: {
+      sourceSystem: string;
+      recordedAtDevice: Date | null;
+      declaredBy: { firstName: string; lastName: string } | null;
+    }) =>
+      g.sourceSystem === 'CECAW360'
+        ? {
+            origin: 'FIELD_DECLARED' as const,
+            declaredAt: g.recordedAtDevice?.toISOString() ?? null,
+            declaredBy: g.declaredBy ? `${g.declaredBy.firstName} ${g.declaredBy.lastName}` : null,
+          }
+        : { origin: 'IMPORTED' as const, declaredAt: null, declaredBy: null };
     const items = await Promise.all(
       rows.map(async (loan) => ({
         id: loan.id,
@@ -247,6 +269,7 @@ export class ClientsService {
                   description: g.description,
                   addressText: g.addressText,
                   locations: await locations('GUARANTEE', g.id, loan.agencyId),
+                  ...origin(g),
                 })),
               ),
         guarantors:
@@ -262,6 +285,7 @@ export class ClientsService {
                   phone: g.phone,
                   description: g.description,
                   locations: await locations('GUARANTOR', g.id, loan.agencyId),
+                  ...origin(g),
                 })),
               ),
       })),
