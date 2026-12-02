@@ -12,6 +12,7 @@ export const OPERATION_TYPES = [
   'VISIT_CHECK_OUT',
   'REPORT_SUBMIT',
   'PROSPECT_CREATE',
+  'CLIENT_LOCATIONS_CREATE',
   'ACTION_START',
   'ACTION_COMPLETE',
 ] as const;
@@ -110,12 +111,21 @@ export function dbKeyProvider(database: CecawDb): KeyProvider & { reset(): void 
       pending = null;
     },
     getKey() {
-      pending ??= database.transaction('rw', database.keys, async () => {
+      pending ??= (async () => {
         const existing = await database.keys.get('local');
         if (existing) return existing.key;
-        const key = await generateKey();
-        await database.keys.put({ id: 'local', key });
-        return key;
+        // WebCrypto ne doit pas être attendu au milieu d’une transaction IndexedDB :
+        // celle-ci pourrait se fermer avant le retour de generateKey().
+        const generated = await generateKey();
+        return database.transaction('rw', database.keys, async () => {
+          const concurrent = await database.keys.get('local');
+          if (concurrent) return concurrent.key;
+          await database.keys.put({ id: 'local', key: generated });
+          return generated;
+        });
+      })().catch((error) => {
+        pending = null;
+        throw error;
       });
       return pending;
     },

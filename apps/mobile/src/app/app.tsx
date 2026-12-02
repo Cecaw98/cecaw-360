@@ -1,3 +1,5 @@
+import { PortfolioPage, PortfolioLoanPage } from '@/features/portfolio/portfolio-pages';
+import { ClientsPage, ClientPage } from '@/features/clients/clients-pages';
 import { type ReactNode, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileShell } from '@/components/mobile-shell';
@@ -43,6 +45,22 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/portfolio"
+          element={
+            <Protected>
+              <PortfolioPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/portfolio/:id"
+          element={
+            <Protected>
+              <PortfolioLoanPage />
+            </Protected>
+          }
+        />
         <Route
           path="/today"
           element={
@@ -96,6 +114,22 @@ export function App() {
           element={
             <Protected>
               <NewProspectPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/clients"
+          element={
+            <Protected>
+              <ClientsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/clients/:id"
+          element={
+            <Protected>
+              <ClientPage />
             </Protected>
           }
         />

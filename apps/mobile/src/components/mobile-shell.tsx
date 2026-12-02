@@ -1,4 +1,4 @@
-import { ROLE_LABELS, type AuthSession } from '@cecaw/shared';
+import { ROLE_LABELS, grantedScope, type AuthSession } from '@cecaw/shared';
 import { DemoBanner } from '@cecaw/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -15,6 +15,7 @@ export function MobileShell({ session, children }: { session: AuthSession; child
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = session;
+  const canCreateProspect = grantedScope(user.permissions, 'prospect', 'create') !== null;
 
   /** D-016 : déconnexion bloquée tant que des opérations ne sont pas confirmées, sauf abandon explicite. */
   async function logout() {
@@ -81,7 +82,7 @@ export function MobileShell({ session, children }: { session: AuthSession; child
       </div>
       <nav
         aria-label="Navigation"
-        className="border-cecaw-gray-300 fixed inset-x-0 bottom-0 grid grid-cols-5 border-t bg-white text-xs font-semibold"
+        className={`border-cecaw-gray-300 fixed inset-x-0 bottom-0 grid ${canCreateProspect ? 'grid-cols-5' : 'grid-cols-4'} border-t bg-white text-xs font-semibold`}
       >
         {[
           ['/today', 'Aujourd’hui'],
@@ -89,17 +90,23 @@ export function MobileShell({ session, children }: { session: AuthSession; child
           ['/actions', 'Actions'],
           ['/prospects/new', 'Prospect +'],
           ['/sync', 'Synchro'],
-        ].map(([to, label]) => (
-          <NavLink
-            key={to}
-            to={to!}
-            className={({ isActive }) =>
-              `flex h-14 items-center justify-center ${isActive ? 'text-cecaw-blue-900 border-cecaw-yellow border-t-4' : 'text-cecaw-gray-700'}`
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
+        ]
+          .filter(
+            ([to]) =>
+              to !== '/prospects/new' ||
+              grantedScope(user.permissions, 'prospect', 'create') !== null,
+          )
+          .map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={to!}
+              className={({ isActive }) =>
+                `flex h-14 items-center justify-center ${isActive ? 'text-cecaw-blue-900 border-cecaw-yellow border-t-4' : 'text-cecaw-gray-700'}`
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
       </nav>
     </div>
   );

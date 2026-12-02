@@ -1,3 +1,5 @@
+import { clientPlacesCreateSchema, type ClientPlaceInput } from '@cecaw/shared';
+import { prospectCreateSchema, type ProspectCreateInput } from '@cecaw/shared';
 // Actions terrain de l'agent. Chacune est d'abord ENREGISTRÉE LOCALEMENT (file chiffrée) avec
 // l'heure du terminal capturée à l'action, puis synchronisée : rien n'est « envoyé » avant la
 // confirmation du serveur.
@@ -179,23 +181,9 @@ export async function submitReport(visit: LocalVisit, payload: FormPayload) {
   requestSync(true);
 }
 
-export async function createProspectOffline(input: {
-  firstName: string;
-  lastName: string;
-  businessName?: string;
-  phone?: string;
-  activity?: string;
-  interest?: string;
-  agencyId: string;
-  location?: {
-    locationType: 'BUSINESS' | 'HOME';
-    addressText: string;
-    neighborhood?: string;
-    city?: string;
-    gps?: unknown;
-  };
-}) {
+export async function createProspectOffline(input: Omit<ProspectCreateInput, 'recordedAtDevice'>) {
   const recordedAtDevice = nowIso();
+  const payload = prospectCreateSchema.parse({ ...input, recordedAtDevice });
   const localId = crypto.randomUUID();
   await enqueue(db, keyProvider, {
     type: 'PROSPECT_CREATE',
@@ -203,7 +191,7 @@ export async function createProspectOffline(input: {
     label: input.businessName || `${input.lastName} ${input.firstName}`,
     method: 'POST',
     path: '/prospects',
-    payload: { ...input, recordedAtDevice },
+    payload,
     recordedAtDevice,
   });
   requestSync(true);
@@ -267,4 +255,10 @@ export async function resumeVisit(
     photoOpIds: [],
     updatedAt: Date.now(),
   });
+}
+
+export async function createClientLocationsOffline(clientId:string, locations:ClientPlaceInput[]) {
+ const recordedAtDevice=nowIso(); const payload=clientPlacesCreateSchema.parse({recordedAtDevice,locations});
+ await enqueue(db,keyProvider,{type:'CLIENT_LOCATIONS_CREATE',entityLocalId:clientId,label:'Localisations client',method:'POST',path:`/clients/${clientId}/locations`,payload,recordedAtDevice});
+ requestSync(true);
 }

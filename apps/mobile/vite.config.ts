@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
+        devOptions: { enabled: true, type: 'module', navigateFallback: 'index.html' },
         includeAssets: ['icons/apple-touch-icon.png'],
         manifest: {
           name: 'CECAW 360 — Terrain',
@@ -47,15 +51,7 @@ export default defineConfig(({ mode }) => {
             },
           ],
         },
-        workbox: {
-          // Seul le « shell » de l'application est mis en cache. Les réponses de l'API ne le
-          // sont jamais : les données hors connexion passeront par IndexedDB (étape 3), avec
-          // minimisation, et jamais par le cache HTTP du service worker.
-          globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [],
-        },
+        injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'] },
       }),
     ],
   };

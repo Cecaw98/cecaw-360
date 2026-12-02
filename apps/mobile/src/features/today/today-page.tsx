@@ -1,3 +1,6 @@
+import { FieldIcon } from '@cecaw/ui';
+import { grantedScope } from '@cecaw/shared';
+import { useSession } from '@/features/auth/use-session';
 import { doualaDayKey, doualaLocalToIso, formatDateDouala } from '@cecaw/shared';
 import { Link } from 'react-router-dom';
 import { useMyActions } from '@/features/actions/api';
@@ -8,6 +11,8 @@ const OPEN = ['DECLARED', 'ASSIGNED', 'ACCEPTED', 'IN_PROGRESS'];
 
 /** Missions du jour de l'agent, et missions en retard qui restent à réaliser. */
 export function TodayPage() {
+  const { data: session } = useSession();
+  const permissions = session?.user.permissions ?? [];
   const today = doualaDayKey(new Date());
   const tomorrow = new Date(new Date(`${today}T00:00:00Z`).getTime() + 86_400_000)
     .toISOString()
@@ -31,6 +36,87 @@ export function TodayPage() {
         Aujourd’hui, {formatDateDouala(new Date())}
       </h1>
 
+      <nav
+        aria-label="Raccourcis terrain"
+        className="mx-auto grid w-full max-w-lg grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3"
+      >
+        {(
+          [
+            {
+              to: '/portfolio',
+              label: 'Suivi du portefeuille',
+              kind: 'clients',
+              resource: 'loan',
+              action: 'read',
+            },
+            {
+              to: '/clients',
+              label: 'Clients et prêts',
+              kind: 'clients',
+              resource: 'client',
+              action: 'read',
+            },
+            {
+              to: '/prospects/new',
+              label: 'Nouveau prospect',
+              kind: 'prospect',
+              resource: 'prospect',
+              action: 'create',
+            },
+            {
+              to: '/missions',
+              label: 'Mes missions',
+              kind: 'missions',
+              resource: 'mission',
+              action: 'read',
+            },
+            {
+              to: '/clients',
+              label: 'Localiser un client',
+              kind: 'locations',
+              resource: 'location',
+              action: 'create',
+            },
+            {
+              to: '/missions',
+              label: 'Rapport terrain',
+              kind: 'report',
+              resource: 'report',
+              action: 'create',
+            },
+            {
+              to: '/actions',
+              label: 'Actions à suivre',
+              kind: 'actions',
+              resource: 'action',
+              action: 'read',
+            },
+            {
+              to: '/sync',
+              label: 'Suivi des envois',
+              kind: 'sync',
+              resource: 'mission',
+              action: 'read',
+            },
+          ] as const
+        )
+          .filter((t) => grantedScope(permissions, t.resource, t.action))
+          .map((t) => (
+            <Link
+              key={t.label}
+              to={t.to}
+              className="flex aspect-square min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-amber-200/80 bg-gradient-to-b from-white to-amber-50/30 p-2 text-center text-cecaw-blue-900 shadow-[0_3px_12px_-4px_rgba(234,179,8,0.28)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-amber-300 hover:shadow-[0_4px_14px_-4px_rgba(234,179,8,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cecaw-yellow focus-visible:ring-offset-2 active:bg-amber-50 motion-reduce:transition-none"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 ring-1 ring-amber-100 sm:h-10 sm:w-10">
+                <FieldIcon kind={t.kind} className="h-6 w-6 sm:h-7 sm:w-7" />
+              </span>
+              <span className="text-[11px] font-semibold leading-[14px] sm:text-xs sm:leading-4">
+                {t.label}
+              </span>
+            </Link>
+          ))}
+      </nav>
+      <h2 className="font-semibold text-cecaw-blue-900">Missions du jour</h2>
       {todayMissions.isPending ? (
         <p role="status" className="text-cecaw-gray-700 text-sm">
           Chargement des missions…

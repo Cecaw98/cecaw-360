@@ -4,7 +4,7 @@ import { ApiClientError } from '@cecaw/shared';
 import { api } from '@/services/api';
 import { open, seal } from './crypto';
 import { db, keyProvider, purgeLocalData } from './db';
-import { SyncEngine, type Transport } from './sync-engine';
+import { SyncEngine, type SyncReport, type Transport } from './sync-engine';
 
 const transport: Transport = {
   async send(op, path, body) {
@@ -32,18 +32,86 @@ const transport: Transport = {
 
 export const syncEngine = new SyncEngine(db, keyProvider, transport);
 
-/** Lance une synchronisation si le réseau est disponible (sans attendre le résultat). */
-export function requestSync(force = false) {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-  void syncEngine.sync({ force });
+export const BACKGROUND_SYNC_TAG = 'cecaw360-outbox';
+const SYNC_LOCK = 'cecaw360-outbox-sync';
+const emptyReport = (): SyncReport => ({
+  synced: 0,
+  pending: 0,
+  conflicts: 0,
+  errors: 0,
+  stoppedForAuth: false,
+});
+
+/** Partagé par la page et le service worker. Ne transmet jamais la file d’un autre compte. */
+export async function synchronizeOwnedOutbox(force = false): Promise<SyncReport> {
+  const run = async () => {
+    const count = await db.outbox.where('status').anyOf('PENDING_SYNC', 'SYNCING').count();
+    if (!count) return emptyReport();
+    const entry = await db.cache.get(OWNER_KEY);
+    const owner = entry ? await open<string>(keyProvider, entry.value).catch(() => null) : null;
+    if (!owner) return { ...emptyReport(), pending: count, stoppedForAuth: true };
+    try {
+      // Le service worker récupère ainsi le CSRF en mémoire, sans stocker de jeton sur le terminal.
+      const session = await api.me();
+      if (!session || session.user.id !== owner) {
+        await db.outbox.where('status').anyOf('PENDING_SYNC', 'SYNCING').modify({
+          status: 'PENDING_SYNC',
+          lastError:
+            'Session absente ou différente : reconnectez-vous avec le compte ayant effectué la saisie.',
+        });
+        return { ...emptyReport(), pending: count, stoppedForAuth: true };
+      }
+      return await syncEngine.sync({ force });
+    } catch {
+      return { ...emptyReport(), pending: count };
+    }
+  };
+  // Sérialise la page, les autres onglets et le service worker. L’idempotence API reste la garantie finale.
+  return typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request(SYNC_LOCK, run)
+    : run();
 }
 
+type BackgroundRegistration = ServiceWorkerRegistration & {
+  sync?: { register(tag: string): Promise<void> };
+};
+function registerBackgroundSync() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  void db.outbox
+    .where('status')
+    .anyOf('PENDING_SYNC', 'SYNCING')
+    .count()
+    .then((count) => (count ? navigator.serviceWorker.getRegistration() : undefined))
+    .then(async (registration) => {
+      const worker = registration as BackgroundRegistration | undefined;
+      if (worker?.sync) await worker.sync.register(BACKGROUND_SYNC_TAG);
+    })
+    .catch(() => {
+      /* Navigateur non compatible : déclencheurs automatiques de la page maintenus. */
+    });
+}
+/** Aucun clic nécessaire : appel à chaque saisie, même hors réseau pour programmer l’arrière-plan. */
+export function requestSync(force = false) {
+  registerBackgroundSync();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  void synchronizeOwnedOutbox(force).catch(() => {
+    /* La file durable sera reprise automatiquement. */
+  });
+}
 let started = false;
 export function startSyncTriggers() {
   if (started) return;
   started = true;
   window.addEventListener('online', () => requestSync(true));
-  window.setInterval(() => requestSync(), 60_000);
+  window.addEventListener('focus', () => requestSync());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') requestSync();
+  });
+  window.setInterval(() => requestSync(), 15_000);
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => requestSync(true));
+    void navigator.serviceWorker.ready.then(() => requestSync(true));
+  }
   requestSync(true);
 }
 
