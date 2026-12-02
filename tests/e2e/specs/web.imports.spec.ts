@@ -71,3 +71,27 @@ test('le contrôle consulte les imports sans pouvoir en lancer ; un superviseur 
   await loginAs(page, 'SUP-01');
   await expect(nav.getByRole('link', { name: 'Imports' })).toHaveCount(0);
 });
+
+test('modèles de chargement (D-039) : modèle CSV conforme au contrat et dictionnaire des colonnes', async ({
+  page,
+}) => {
+  await loginAs(page, 'AIT-01');
+  await page.goto('/imports');
+  await page.getByLabel('Modèle pour').selectOption('LOAN');
+  await expect(
+    page.getByRole('table', { name: /Dictionnaire des colonnes — Crédits/ }),
+  ).toContainText('jours_retard');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Télécharger le modèle CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('MODELE_credits.csv');
+  const chunks: Buffer[] = [];
+  for await (const c of await download.createReadStream()) chunks.push(c as Buffer);
+  const lines = Buffer.concat(chunks)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .split(/\r\n/);
+  expect(lines[0]).toBe('# DONNEES FICTIVES');
+  expect(lines[1]).toBe('identifiant_credit;identifiant_client;encours;statut_credit;jours_retard');
+});

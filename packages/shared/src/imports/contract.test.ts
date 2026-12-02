@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { IMPORT_MAX_ROWS, ImportFileError, checkImportRow, parseImportFile } from './contract';
+import {
+  IMPORT_COLUMNS,
+  IMPORT_FICTITIOUS_MARKER,
+  IMPORT_MAX_ROWS,
+  ImportFileError,
+  buildImportTemplate,
+  checkImportRow,
+  importColumnDocs,
+  parseImportFile,
+} from './contract';
 
 const CSV_CLIENTS = [
   '# DONNEES FICTIVES',
@@ -152,5 +161,54 @@ describe('checkImportRow', () => {
       ok: false,
       code: 'INVALID_FORMAT',
     });
+  });
+});
+
+describe('Modèles de chargement (D-039)', () => {
+  const entities = ['CLIENT', 'LOAN', 'DEBTOR_SNAPSHOT'] as const;
+  const formats = ['CSV', 'JSON'] as const;
+  for (const entity of entities)
+    for (const format of formats) {
+      it(`${entity} ${format} avec exemple : relu par l’analyseur réel, fictif et ligne valide`, () => {
+        const t = buildImportTemplate(entity, format, { example: true });
+        expect(t.filename).toMatch(format === 'CSV' ? /^MODELE_.+\.csv$/ : /^MODELE_.+\.json$/);
+        const parsed = parseImportFile(entity, format, t.content);
+        expect(parsed.fictitious).toBe(true);
+        expect(parsed.rows).toHaveLength(1);
+        expect(checkImportRow(entity, parsed.rows[0]!.values).ok).toBe(true);
+        expect(Object.keys(parsed.rows[0]!.values)).toEqual(Object.keys(IMPORT_COLUMNS[entity]));
+      });
+      it(`${entity} ${format} sans exemple : en-tête conforme, aucune donnée ni marqueur fictif`, () => {
+        const t = buildImportTemplate(entity, format, { example: false });
+        expect(t.content).not.toContain(IMPORT_FICTITIOUS_MARKER);
+        if (format === 'CSV') {
+          // En-tête accepté : le refus porte sur l'absence de ligne, pas sur les colonnes.
+          expect(() => parseImportFile(entity, format, t.content)).toThrow(
+            expect.objectContaining({ code: 'EMPTY_FILE' }),
+          );
+        } else {
+          const parsed = parseImportFile(entity, format, t.content);
+          expect(parsed.fictitious).toBe(false);
+          expect(checkImportRow(entity, parsed.rows[0]!.values)).toMatchObject({
+            ok: false,
+            code: 'REQUIRED_FIELD',
+          });
+        }
+      });
+    }
+  it('le dictionnaire suit l’ordre du contrat et décrit chaque colonne', () => {
+    for (const entity of entities) {
+      const docs = importColumnDocs(entity);
+      expect(docs.map((d) => d.name)).toEqual(Object.keys(IMPORT_COLUMNS[entity]));
+      for (const d of docs) {
+        expect(d.description.length).toBeGreaterThan(5);
+        expect(d.example).not.toBe('');
+      }
+    }
+  });
+  it('le CSV porte un BOM UTF-8 et des fins de ligne Windows pour les tableurs', () => {
+    const t = buildImportTemplate('DEBTOR_SNAPSHOT', 'CSV', { example: true });
+    expect(t.content.startsWith('\uFEFF')).toBe(true);
+    expect(t.content).toContain('\r\n');
   });
 });

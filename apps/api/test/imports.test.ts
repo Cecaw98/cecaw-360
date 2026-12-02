@@ -2,7 +2,7 @@
 // exécution unique par fichier, rejets ligne par ligne, mise à jour sans doublon ni suppression,
 // périmètre d'agence, mode DEMO (fichier déclaré fictif), droits de consultation.
 import { randomUUID } from 'node:crypto';
-import { doualaDayKey } from '@cecaw/shared';
+import { buildImportTemplate, doualaDayKey } from '@cecaw/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   get,
@@ -90,6 +90,25 @@ describe('T11 — import contrôlé', () => {
     );
   });
 
+  it('modèle de chargement clients (D-039) : accepté tel quel à l’aperçu, sans écriture', async () => {
+    for (const format of ['CSV', 'JSON'] as const) {
+      const tpl = buildImportTemplate('CLIENT', format, { example: true });
+      const before = await ctx.prisma.clientReference.count();
+      const res = await send(
+        ait,
+        '/api/v1/imports/preview',
+        body('CLIENT', tpl.content, { format, filename: tpl.filename }),
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({
+        fictitious: true,
+        totalRows: 1,
+        validRows: 1,
+        rejectedRows: 0,
+      });
+      expect(await ctx.prisma.clientReference.count()).toBe(before);
+    }
+  });
   it('exécution puis rejeu du même fichier : un seul lot, aucun doublon', async () => {
     const res = await send(ait, '/api/v1/imports/execute', body('CLIENT', clientsCsv()));
     expect(res.statusCode, res.body).toBe(201);

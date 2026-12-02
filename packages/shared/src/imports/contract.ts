@@ -28,33 +28,127 @@ export const IMPORT_FICTITIOUS_JSON_KEY = 'donnees_fictives';
 export const IMPORT_MAX_ROWS = 5000;
 export const IMPORT_MAX_BYTES = 4 * 1024 * 1024;
 
-interface ColumnSpec {
+export interface ColumnSpec {
   required: boolean;
   kind: 'text' | 'amount' | 'days';
   max?: number;
+  /** Description affichée dans le dictionnaire des colonnes et les modèles (D-039). */
+  description: string;
+  /** Valeur d'exemple FICTIVE, reprise dans la ligne d'exemple des modèles. */
+  example: string;
 }
+
+/** Statuts et classifications : libellés du système source, à confirmer avec la DSI. */
+const SOURCE_LABEL =
+  'Libellé tel qu’il figure dans le système source (liste à confirmer avec la DSI).';
 
 export const IMPORT_COLUMNS: Record<ImportEntityType, Record<string, ColumnSpec>> = {
   CLIENT: {
-    identifiant_client: { required: true, kind: 'text', max: 64 },
-    code_agence: { required: true, kind: 'text', max: 16 },
-    nom: { required: true, kind: 'text', max: 200 },
-    type_client: { required: true, kind: 'text', max: 50 },
-    telephone: { required: false, kind: 'text', max: 30 },
-    statut: { required: true, kind: 'text', max: 30 },
+    identifiant_client: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant unique du client dans le système source.',
+      example: 'CB-IMP-000001',
+    },
+    code_agence: {
+      required: true,
+      kind: 'text',
+      max: 16,
+      description: 'Code de l’agence de rattachement (doit exister dans le référentiel CECAW 360).',
+      example: 'AG-01',
+    },
+    nom: {
+      required: true,
+      kind: 'text',
+      max: 200,
+      description: 'Nom ou raison sociale du client.',
+      example: 'FOTSO Hervé (fictif)',
+    },
+    type_client: {
+      required: true,
+      kind: 'text',
+      max: 50,
+      description: SOURCE_LABEL,
+      example: 'PARTICULIER',
+    },
+    telephone: {
+      required: false,
+      kind: 'text',
+      max: 30,
+      description: 'Téléphone principal (facultatif).',
+      example: '+237 000 100 001',
+    },
+    statut: {
+      required: true,
+      kind: 'text',
+      max: 30,
+      description: SOURCE_LABEL,
+      example: 'ACTIF',
+    },
   },
   LOAN: {
-    identifiant_credit: { required: true, kind: 'text', max: 64 },
-    identifiant_client: { required: true, kind: 'text', max: 64 },
-    encours: { required: true, kind: 'amount' },
-    statut_credit: { required: true, kind: 'text', max: 30 },
-    jours_retard: { required: true, kind: 'days' },
+    identifiant_credit: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant unique du crédit dans le système source.',
+      example: 'CB-IMP-CR-0001',
+    },
+    identifiant_client: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant du client titulaire, déjà importé.',
+      example: 'CB-IMP-000001',
+    },
+    encours: {
+      required: true,
+      kind: 'amount',
+      description: 'Encours en FCFA, positif, 2 décimales au plus (« 1250000.00 » ou « 1 250 000,00 »).',
+      example: '1250000.00',
+    },
+    statut_credit: {
+      required: true,
+      kind: 'text',
+      max: 30,
+      description: SOURCE_LABEL,
+      example: 'IMPAYE',
+    },
+    jours_retard: {
+      required: true,
+      kind: 'days',
+      description: 'Nombre entier de jours de retard à la date d’arrêté (0 si à jour).',
+      example: '42',
+    },
   },
   DEBTOR_SNAPSHOT: {
-    identifiant_credit: { required: true, kind: 'text', max: 64 },
-    montant_impaye: { required: true, kind: 'amount' },
-    jours_retard: { required: true, kind: 'days' },
-    classification: { required: true, kind: 'text', max: 50 },
+    identifiant_credit: {
+      required: true,
+      kind: 'text',
+      max: 64,
+      description: 'Identifiant du crédit en impayé, déjà importé.',
+      example: 'CB-IMP-CR-0001',
+    },
+    montant_impaye: {
+      required: true,
+      kind: 'amount',
+      description: 'Montant impayé en FCFA, positif, 2 décimales au plus.',
+      example: '187500.00',
+    },
+    jours_retard: {
+      required: true,
+      kind: 'days',
+      description: 'Nombre entier de jours de retard à la date du snapshot.',
+      example: '42',
+    },
+    classification: {
+      required: true,
+      kind: 'text',
+      max: 50,
+      description: SOURCE_LABEL,
+      example: 'Retard 31-90 j (libellé fictif)',
+    },
   },
 };
 
@@ -250,4 +344,81 @@ export function checkImportRow(entity: ImportEntityType, values: Record<string, 
     }
   }
   return { ok: true, values: out };
+}
+
+// ------------------------------------------------------------------ modèles de chargement (D-039)
+
+const TEMPLATE_SLUG: Record<ImportEntityType, string> = {
+  CLIENT: 'clients',
+  LOAN: 'credits',
+  DEBTOR_SNAPSHOT: 'snapshot_debiteurs',
+};
+
+const KIND_LABEL: Record<ColumnSpec['kind'], string> = {
+  text: 'Texte',
+  amount: 'Montant décimal',
+  days: 'Nombre entier de jours',
+};
+
+export interface ImportColumnDoc {
+  name: string;
+  required: boolean;
+  format: string;
+  description: string;
+  example: string;
+}
+
+/** Dictionnaire des colonnes d'une entité, dans l'ordre du contrat. */
+export function importColumnDocs(entity: ImportEntityType): ImportColumnDoc[] {
+  return Object.entries(IMPORT_COLUMNS[entity]).map(([name, c]) => ({
+    name,
+    required: c.required,
+    format: c.max ? `${KIND_LABEL[c.kind]} (${c.max} caractères au plus)` : KIND_LABEL[c.kind],
+    description: c.description,
+    example: c.example,
+  }));
+}
+
+export interface ImportTemplate {
+  filename: string;
+  mimeType: string;
+  content: string;
+}
+
+const csvCell = (v: string) => (/[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+/**
+ * Modèle de chargement d'une entité, généré depuis le contrat (jamais une copie à maintenir).
+ * Avec `example`, il porte la déclaration de données fictives et une ligne d'exemple fictive,
+ * importable telle quelle en mode DEMO ; sans, l'en-tête seul (CSV) ou une ligne vide (JSON).
+ * Le CSV commence par un BOM UTF-8 pour que les tableurs affichent correctement les accents.
+ */
+export function buildImportTemplate(
+  entity: ImportEntityType,
+  format: ImportFormat,
+  options: { example: boolean },
+): ImportTemplate {
+  const columns = Object.entries(IMPORT_COLUMNS[entity]);
+  const base = `MODELE_${TEMPLATE_SLUG[entity]}`;
+  if (format === 'CSV') {
+    const lines = [
+      ...(options.example ? [IMPORT_FICTITIOUS_MARKER] : []),
+      columns.map(([name]) => name).join(';'),
+      ...(options.example ? [columns.map(([, c]) => csvCell(c.example)).join(';')] : []),
+    ];
+    return {
+      filename: `${base}.csv`,
+      mimeType: 'text/csv;charset=utf-8',
+      content: `\uFEFF${lines.join('\r\n')}\r\n`,
+    };
+  }
+  const row = Object.fromEntries(
+    columns.map(([name, c]) => [name, options.example ? c.example : '']),
+  );
+  const doc = options.example ? { [IMPORT_FICTITIOUS_JSON_KEY]: true, lignes: [row] } : { lignes: [row] };
+  return {
+    filename: `${base}.json`,
+    mimeType: 'application/json;charset=utf-8',
+    content: `${JSON.stringify(doc, null, 2)}\n`,
+  };
 }

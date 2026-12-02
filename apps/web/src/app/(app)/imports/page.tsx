@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui/sta
 import { useSession } from '@/features/auth/use-session';
 import { useImports } from '@/features/imports/api';
 import { ImportForm } from '@/features/imports/import-form';
+import { ImportTemplates } from '@/features/imports/import-templates';
 import { can } from '@/lib/permissions';
 
 export default function ImportsPage() {
@@ -29,6 +30,7 @@ export default function ImportsPage() {
         description="Extractions contrôlées des systèmes bancaires (clients, crédits, snapshot des débiteurs). Contrat de données provisoire, à valider avec la DSI."
       />
       {canExecute && session && <ImportForm demoMode={session.appMode === 'DEMO'} />}
+      {session && <ImportTemplates demoMode={session.appMode === 'DEMO'} />}
 
       <h2 className="text-cecaw-blue-900 text-lg font-semibold">Historique</h2>
       {imports.isPending ? (
