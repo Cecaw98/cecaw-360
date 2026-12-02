@@ -421,3 +421,66 @@ test('portefeuille mobile : accès direct au crédit et aux garanties liées', a
     fullPage: true,
   });
 });
+
+test('garantie déclarée au bureau (web) : sans GPS, confirmée par le serveur, origine affichée', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page, 'AGT-001', true);
+  await page.goto(`${WEB}/portfolio/${loanId}`);
+  await page.getByRole('button', { name: 'Ajouter une garantie' }).click();
+  const form = page.getByRole('form', { name: 'Nouvelle garantie' });
+  await form.getByLabel('Type de garantie').fill('NANTISSEMENT E2E');
+  await form.getByLabel('Description du bien (facultatif)').fill('Machine fictive de recette');
+  await form.getByLabel('Enregistrer l’emplacement du bien').check();
+  await form.getByLabel('Adresse du lieu').fill('Atelier fictif, Akwa');
+  // Au bureau : aucun relevé GPS proposé (il ferait croire à un relevé sur place).
+  await expect(form.getByRole('button', { name: /Relever ma position/ })).toHaveCount(0);
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText(/Garantie enregistrée par le serveur/)).toBeVisible();
+  const card = page.getByText(/NANTISSEMENT E2E/).locator('..');
+  await expect(card).toContainText('Déclarée sur le terrain, non rapprochée du système bancaire');
+  await expect(card).toContainText('Sans GPS');
+  await page.screenshot({ path: test.info().outputPath('garantie-web.png'), fullPage: true });
+});
+
+test('caution déclarée sur le terrain hors connexion : en attente, puis confirmée au retour du réseau', async ({
+  page,
+  context,
+}) => {
+  await context.setGeolocation({ latitude: 4.06, longitude: 9.71, accuracy: 15 });
+  await login(page, 'AGT-001');
+  await page.goto(`/portfolio/${loanId}`);
+  await expect(
+    page.getByRole('heading', { name: `Dossier de crédit ${loanRef}`, exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Ajouter une caution' }).click();
+  const form = page.getByRole('form', { name: 'Nouvelle caution' });
+  await expect(form).toBeInViewport();
+  await form.getByLabel('Nom de la caution').fill('Caution terrain E2E');
+  await form.getByLabel('Téléphone (facultatif)').fill('+237 000 111 222');
+  await form.getByLabel('Enregistrer un lieu de la caution').check();
+  await form.getByLabel('Adresse du lieu').fill('Domicile fictif, Bonapriso');
+  await form.getByRole('button', { name: 'Relever ma position actuelle (sur place)' }).click();
+  await expect(form.getByText(/Position relevée/)).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('caution-mobile-saisie.png'),
+    fullPage: true,
+  });
+  await context.setOffline(true);
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page).toHaveURL(/\/sync$/);
+  const pendingList = page.getByRole('list', { name: 'Opérations non confirmées' });
+  await expect(pendingList).toContainText('Nouvelle caution');
+  await context.setOffline(false);
+  await expect(page.getByText('Toutes vos opérations sont confirmées par le serveur.')).toBeVisible(
+    {
+      timeout: 30_000,
+    },
+  );
+  await page.goto(`/portfolio/${loanId}`);
+  const card = page.getByText('Caution terrain E2E', { exact: true }).locator('..');
+  await expect(card).toContainText('Déclarée sur le terrain, non rapprochée du système bancaire');
+  await expect(card).toContainText('Domicile : Domicile fictif, Bonapriso · 4.06000, 9.71000');
+  await page.screenshot({ path: test.info().outputPath('caution-mobile.png'), fullPage: true });
+});

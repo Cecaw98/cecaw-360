@@ -13,6 +13,9 @@ export const OPERATION_TYPES = [
   'REPORT_SUBMIT',
   'PROSPECT_CREATE',
   'CLIENT_LOCATIONS_CREATE',
+  // D-041 : garanties et cautions déclarées sur le terrain.
+  'GUARANTEE_CREATE',
+  'GUARANTOR_CREATE',
   'ACTION_START',
   'ACTION_COMPLETE',
 ] as const;

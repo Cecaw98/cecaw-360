@@ -4,6 +4,8 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { ClientLoans } from '@cecaw/ui';
 import { usePortfolioLoan } from '@/features/portfolio/api';
+import { useDeclareGuarantee } from '@/features/guarantees/use-declare-guarantee';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/use-session';
 import { can } from '@/lib/permissions';
 import { Loading, ErrorState, PageHeader } from '@/components/ui/states';
@@ -24,6 +26,10 @@ export default function PortfolioDetail({ params }: { params: Promise<{ id: stri
   const [showMap, setShowMap] = useState(false);
   const [tileError, setTileError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const declare = useDeclareGuarantee(() =>
+    qc.invalidateQueries({ queryKey: ['portfolio-loan', id] }),
+  );
   if (!read) return <Alert tone="danger">Vous n’avez pas accès à ce dossier de crédit.</Alert>;
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorState error={query.error} />;
@@ -57,9 +63,16 @@ export default function PortfolioDetail({ params }: { params: Promise<{ id: stri
       />
       <Alert>
         Données de référence importées en lecture seule. Les garanties et cautions ci-dessous
-        appartiennent à ce dossier de crédit.
+        appartiennent à ce dossier de crédit ; celles déclarées sur le terrain sont signalées et ne
+        sont pas rapprochées du système bancaire.
       </Alert>
-      <ClientLoans loans={[loan]} />
+      {declare.status}
+      {declare.form}
+      <ClientLoans
+        loans={[loan]}
+        onAddGuarantee={declare.onAddGuarantee}
+        onAddGuarantor={declare.onAddGuarantor}
+      />
       <Card className="flex flex-col gap-3 p-4">
         <h2 className="font-semibold text-cecaw-blue-900">
           Carte des garanties et cautions du dossier

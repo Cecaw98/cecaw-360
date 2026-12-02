@@ -1,4 +1,11 @@
-import { clientPlacesCreateSchema, type ClientPlaceInput } from '@cecaw/shared';
+import {
+  clientPlacesCreateSchema,
+  guaranteeCreateSchema,
+  guarantorCreateSchema,
+  type ClientPlaceInput,
+  type GuaranteeCreate,
+  type GuarantorCreate,
+} from '@cecaw/shared';
 import { prospectCreateSchema, type ProspectCreateInput } from '@cecaw/shared';
 // Actions terrain de l'agent. Chacune est d'abord ENREGISTRÉE LOCALEMENT (file chiffrée) avec
 // l'heure du terminal capturée à l'action, puis synchronisée : rien n'est « envoyé » avant la
@@ -257,8 +264,48 @@ export async function resumeVisit(
   });
 }
 
-export async function createClientLocationsOffline(clientId:string, locations:ClientPlaceInput[]) {
- const recordedAtDevice=nowIso(); const payload=clientPlacesCreateSchema.parse({recordedAtDevice,locations});
- await enqueue(db,keyProvider,{type:'CLIENT_LOCATIONS_CREATE',entityLocalId:clientId,label:'Localisations client',method:'POST',path:`/clients/${clientId}/locations`,payload,recordedAtDevice});
- requestSync(true);
+export async function createClientLocationsOffline(
+  clientId: string,
+  locations: ClientPlaceInput[],
+) {
+  const recordedAtDevice = nowIso();
+  const payload = clientPlacesCreateSchema.parse({ recordedAtDevice, locations });
+  await enqueue(db, keyProvider, {
+    type: 'CLIENT_LOCATIONS_CREATE',
+    entityLocalId: clientId,
+    label: 'Localisations client',
+    method: 'POST',
+    path: `/clients/${clientId}/locations`,
+    payload,
+    recordedAtDevice,
+  });
+  requestSync(true);
+}
+
+/**
+ * D-041 : déclaration d'une garantie ou d'une caution, mise en file chiffrée. L'horodatage du
+ * terminal est celui de la saisie ; le serveur ajoute réception et synchronisation. L'écran ne
+ * montre « enregistrée » qu'après confirmation du serveur (écran Synchro, règle 9).
+ */
+export async function declareGuaranteeOffline(
+  loanId: string,
+  loanLabel: string,
+  input:
+    { kind: 'GUARANTEE'; body: GuaranteeCreate } | { kind: 'GUARANTOR'; body: GuarantorCreate },
+) {
+  const recordedAtDevice = input.body.recordedAtDevice || nowIso();
+  const guarantee = input.kind === 'GUARANTEE';
+  const payload = guarantee
+    ? guaranteeCreateSchema.parse({ ...input.body, recordedAtDevice, offlineQueued: true })
+    : guarantorCreateSchema.parse({ ...input.body, recordedAtDevice, offlineQueued: true });
+  await enqueue(db, keyProvider, {
+    type: guarantee ? 'GUARANTEE_CREATE' : 'GUARANTOR_CREATE',
+    entityLocalId: loanId,
+    label: `${guarantee ? 'Garantie' : 'Caution'} · ${loanLabel}`,
+    method: 'POST',
+    path: `/loans/${loanId}/${guarantee ? 'guarantees' : 'guarantors'}`,
+    payload,
+    recordedAtDevice,
+  });
+  requestSync(true);
 }

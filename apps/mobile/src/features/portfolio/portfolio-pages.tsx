@@ -10,6 +10,7 @@ import {
 } from '@cecaw/shared';
 import { ClientLoans, moneyText } from '@cecaw/ui';
 import { useSession } from '@/features/auth/use-session';
+import { useDeclareGuarantee } from '@/features/guarantees/use-declare-guarantee';
 import { api } from '@/services/api';
 const field = 'min-h-11 w-full rounded-md border bg-white px-3 text-sm';
 function usePortfolioAccess() {
@@ -127,6 +128,7 @@ export function PortfolioLoanPage() {
     enabled: read,
     queryFn: () => api.request<PortfolioLoan>(`/portfolio/loans/${id}`),
   });
+  const declare = useDeclareGuarantee();
   if (!read) return <p role="alert">Vous n’avez pas accès à ce dossier.</p>;
   return (
     <section className="flex flex-col gap-4">
@@ -145,7 +147,12 @@ export function PortfolioLoanPage() {
           <p className="text-sm">
             {query.data.client.displayName} · {query.data.client.agency.name}
           </p>
-          <ClientLoans loans={[query.data]} />
+          {declare.form}
+          <ClientLoans
+            loans={[query.data]}
+            onAddGuarantee={declare.onAddGuarantee}
+            onAddGuarantor={declare.onAddGuarantor}
+          />
           <Link
             className="min-h-11 rounded-md border bg-white p-3 text-sm underline"
             to={`/clients/${query.data.client.id}`}

@@ -14,6 +14,8 @@ const TYPE_LABELS: Record<string, string> = {
   REPORT_SUBMIT: 'Soumission du rapport',
   PROSPECT_CREATE: 'Nouveau prospect',
   CLIENT_LOCATIONS_CREATE: 'Localisations du client',
+  GUARANTEE_CREATE: 'Nouvelle garantie',
+  GUARANTOR_CREATE: 'Nouvelle caution',
   ACTION_START: 'Démarrage d’une action',
   ACTION_COMPLETE: 'Réalisation d’une action',
 };

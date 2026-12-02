@@ -14,6 +14,7 @@ import { api } from '@/services/api';
 import { browserDevice } from '@/services/device';
 import { cachedRequest } from '@/offline/runtime';
 import { createClientLocationsOffline } from '@/offline/execution';
+import { useDeclareGuarantee } from '@/features/guarantees/use-declare-guarantee';
 export function ClientsPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -104,6 +105,7 @@ export function ClientPage() {
     queryFn: () =>
       api.request<Paginated<LoanRecord>>(`/clients/${id}/loans?page=${page}&pageSize=20`),
   });
+  const declare = useDeclareGuarantee();
   if (client.isPending) return <p role="status">Chargement du client…</p>;
   if (client.isError) return <p role="alert">Client introuvable ou hors de votre périmètre.</p>;
   const c = client.data;
@@ -184,6 +186,7 @@ export function ClientPage() {
         {!c.locations.length && <p className="text-sm">Aucun lieu renseigné.</p>}
       </section>
       <h2 className="font-semibold text-cecaw-blue-900">Dossiers de prêts</h2>
+      {declare.form}
       {!grantedScope(p, 'loan', 'read') ? (
         <p>Consultation des prêts non autorisée.</p>
       ) : loans.isPending ? (
@@ -196,6 +199,8 @@ export function ClientPage() {
             loanHref={(id) => `/portfolio/${id}`}
             loans={loans.data.items}
             onLocate={canLocate ? setSelected : undefined}
+            onAddGuarantee={declare.onAddGuarantee}
+            onAddGuarantor={declare.onAddGuarantor}
           />
           <div className="flex justify-between text-sm">
             <button

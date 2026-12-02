@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/features/auth/use-session';
 import { Pagination } from '@/components/ui/pagination';
+import { useDeclareGuarantee } from '@/features/guarantees/use-declare-guarantee';
 import { ErrorState, Loading } from '@/components/ui/states';
 export function ClientLoansPanel({
   clientId,
@@ -34,6 +35,9 @@ export function ClientLoansPanel({
     queryFn: () =>
       api.request<Paginated<LoanRecord>>(`/clients/${clientId}/loans?page=${page}&pageSize=20`),
   });
+  const declare = useDeclareGuarantee(() =>
+    qc.invalidateQueries({ queryKey: ['client-loans', clientId] }),
+  );
   const client: LocationTarget = {
     ownerType: 'CLIENT',
     ownerId: clientId,
@@ -93,6 +97,8 @@ export function ClientLoansPanel({
       <p className="text-xs text-cecaw-gray-700">
         Données importées en lecture seule ; les encours ne sont pas des soldes en temps réel.
       </p>
+      {declare.status}
+      {declare.form}
       {selected && (
         <LocationCaptureForm
           key={`${selected.ownerType}:${selected.ownerId}`}
@@ -114,6 +120,8 @@ export function ClientLoansPanel({
             loanHref={(id) => `/portfolio/${id}`}
             loans={loans.data.items}
             onLocate={canCreate ? open : undefined}
+            onAddGuarantee={declare.onAddGuarantee}
+            onAddGuarantor={declare.onAddGuarantor}
           />
           <Pagination page={page} pageSize={20} total={loans.data.total} onPage={setPage} />
         </>
