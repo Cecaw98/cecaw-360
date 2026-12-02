@@ -37,7 +37,7 @@ export const AGENCY_PARTITIONED_RESOURCES = [
 ] as const;
 
 /** Référentiels de configuration, non rattachés à une agence. */
-export const GLOBAL_RESOURCES = ['form', 'mission_type', 'threshold', 'role'] as const;
+export const GLOBAL_RESOURCES = ['form', 'mission_type', 'threshold', 'role', 'project'] as const;
 
 export type AgencyResource = (typeof AGENCY_PARTITIONED_RESOURCES)[number];
 export type GlobalResource = (typeof GLOBAL_RESOURCES)[number];
@@ -100,12 +100,14 @@ const AGENT_TERRAIN: PermissionCode[] = [
   'report:addendum:OWN',
   'evidence:create:OWN',
   'evidence:read:OWN',
-  'client:read:OWN',
+  'client:read:AGENCY',
+  'loan:read:AGENCY',
+  'guarantee:read:AGENCY',
   'prospect:create:OWN',
   'prospect:read:OWN',
   'prospect:update:OWN',
-  'location:create:OWN',
-  'location:read:OWN',
+  'location:create:AGENCY',
+  'location:read:AGENCY',
   'location:update:OWN',
   'action:create:OWN',
   'action:read:OWN',
@@ -234,6 +236,8 @@ const DIRECTION_GENERALE: PermissionCode[] = [
 ];
 
 const ADMIN_FONCTIONNEL: PermissionCode[] = [
+  'project:read:GLOBAL',
+  'project:manage:GLOBAL',
   'agency:read:AGENCY',
   'agency:manage:AGENCY',
   'zone:read:AGENCY',
@@ -250,16 +254,35 @@ const ADMIN_FONCTIONNEL: PermissionCode[] = [
   'import:read:AGENCY',
 ];
 
-// §5.2 : l'administrateur IT ne peut pas modifier les rapports métier — aucune permission report:*.
-const ADMIN_IT: PermissionCode[] = [
+/** Droits indispensables pour conserver l’accès à l’administration IT. */
+export const ADMIN_IT_REQUIRED_PERMISSIONS: readonly PermissionCode[] = [
   'agency:read:AGENCY',
   'user:read:AGENCY',
   'user:manage:AGENCY',
   'role:read:GLOBAL',
   'role:manage:GLOBAL',
-  'import:read:AGENCY',
+];
+
+// D-037 : accès transversal de formation et assistance, dans les agences attribuées.
+const adminBase: PermissionCode[] = [
+  ...AGENT_TERRAIN,
+  ...SUPERVISEUR,
+  ...CHEF_AGENCE,
+  ...RESPONSABLE_REGIONAL,
+  ...RECOUVREMENT,
+  ...CONTROLE_AUDIT,
+  ...DIRECTION_GENERALE,
+  ...ADMIN_FONCTIONNEL,
+  ...ADMIN_IT_REQUIRED_PERMISSIONS,
   'import:execute:AGENCY',
   'audit:read:AGENCY',
+];
+const ADMIN_IT: PermissionCode[] = [
+  ...new Set(
+    adminBase.flatMap((code): PermissionCode[] =>
+      code.endsWith(':OWN') ? [code, `${code.slice(0, -3)}AGENCY` as PermissionCode] : [code],
+    ),
+  ),
 ];
 
 export const ROLE_PERMISSIONS: Readonly<Record<RoleCode, readonly PermissionCode[]>> =

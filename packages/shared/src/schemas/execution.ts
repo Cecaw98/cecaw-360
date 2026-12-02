@@ -204,17 +204,39 @@ const locationFields = {
   gps: gpsCaptureSchema.optional(),
 };
 
-export const prospectCreateSchema = z.object({
-  firstName: z.string().trim().min(1, 'Prénom requis.').max(80),
-  lastName: z.string().trim().min(1, 'Nom requis.').max(80),
-  businessName: z.string().trim().max(120).optional(),
-  phone: z.string().trim().max(30).optional(),
-  activity: z.string().trim().max(120).optional(),
-  interest: z.string().trim().max(120).optional(),
-  agencyId: z.uuid(),
-  recordedAtDevice: deviceTime,
-  location: z.object(locationFields).optional(),
+export const prospectLocationSchema = z.object({
+  ...locationFields,
+  locationType: z.enum(['BUSINESS', 'HOME']),
 });
+export type ProspectLocationInput = z.infer<typeof prospectLocationSchema>;
+
+export const prospectCreateSchema = z
+  .object({
+    firstName: z.string().trim().min(1, 'Prénom requis.').max(80),
+    lastName: z.string().trim().min(1, 'Nom requis.').max(80),
+    businessName: z.string().trim().max(120).optional(),
+    phone: z.string().trim().max(30).optional(),
+    activity: z.string().trim().max(120).optional(),
+    interest: z.string().trim().max(120).optional(),
+    agencyId: z.uuid(),
+    recordedAtDevice: deviceTime,
+    location: z.object(locationFields).optional(), // compatibilité avec les opérations déjà en file
+    locations: z.array(prospectLocationSchema).min(1).max(2).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.location && v.locations)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['locations'],
+        message: 'Utilisez locations ou location, pas les deux.',
+      });
+    if (v.locations && new Set(v.locations.map((l) => l.locationType)).size !== v.locations.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['locations'],
+        message: 'Un seul domicile et un seul lieu d’activité sont autorisés.',
+      });
+  });
 export type ProspectCreateInput = z.infer<typeof prospectCreateSchema>;
 
 export const prospectUpdateSchema = z
@@ -229,7 +251,7 @@ export const prospectUpdateSchema = z
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucune modification fournie.' });
 
 export const locationCreateSchema = z.object({
-  ownerType: z.enum(['CLIENT', 'PROSPECT']),
+  ownerType: z.enum(['CLIENT', 'PROSPECT', 'GUARANTEE', 'GUARANTOR']),
   ownerId: z.uuid(),
   ...locationFields,
 });

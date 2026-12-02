@@ -35,9 +35,13 @@ describe('Matrice des permissions (§5.2)', () => {
     }
   });
 
-  it("interdit toute écriture de rapport à l'administrateur IT", () => {
-    const reportPerms = ROLE_PERMISSIONS.ADMIN_IT.filter((p) => p.startsWith('report:'));
-    expect(reportPerms).toEqual([]);
+  it('accorde à IT toutes les habilitations des autres profils, avec portée agence pour les opérations terrain', () => {
+    const it = ROLE_PERMISSIONS.ADMIN_IT;
+    for (const role of ROLE_CODES)
+      for (const code of ROLE_PERMISSIONS[role]) expect(it).toContain(code);
+    expect(grantedScope(it, 'report', 'create')).toBe('AGENCY');
+    expect(grantedScope(it, 'prospect', 'create')).toBe('AGENCY');
+    expect(grantedScope(it, 'threshold', 'manage')).toBe('GLOBAL');
   });
 
   it("ne permet pas à l'agent terrain de lire hors de ses propres objets", () => {

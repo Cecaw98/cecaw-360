@@ -108,6 +108,7 @@ export const MISSION_SORTS = [
 export const missionListQuerySchema = paginationQuerySchema.extend({
   agencyId: csv(z.uuid()),
   agentId: z.uuid().optional(),
+  priority: z.enum(MISSION_PRIORITIES).optional(),
   status: csv(z.enum(MISSION_STATUSES)),
   domain: z.enum(MISSION_DOMAINS).optional(),
   missionTypeId: z.uuid().optional(),
@@ -282,3 +283,13 @@ export const PRIORITY_LABELS = {
   HIGH: 'Haute',
   URGENT: 'Urgente',
 } as const;
+
+export const missionBoardStatsSchema = z.object({
+  total: z.number().int(),
+  closed: z.number().int(),
+  working: z.number().int(),
+  late: z.number().int(),
+  progress: z.number().nullable(),
+  counts: z.array(z.object({ status: z.enum(MISSION_STATUSES), count: z.number().int() })),
+});
+export type MissionBoardStats = z.infer<typeof missionBoardStatsSchema>;

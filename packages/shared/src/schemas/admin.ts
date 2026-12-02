@@ -92,6 +92,7 @@ export const adminUserSchema = z.object({
   lastLoginAt: z.string().nullable(),
   lockedUntil: z.string().nullable(),
   createdAt: z.string(),
+  updatedAt: z.string(),
   /** Faux pour son propre compte : aucune modification de soi-même (D-030). */
   manageable: z.boolean(),
 });
@@ -142,3 +143,15 @@ export const auditIntegritySchema = z.object({
   brokenAt: z.object({ sequence: z.string(), reason: z.string() }).nullable(),
 });
 export type AuditIntegrity = z.infer<typeof auditIntegritySchema>;
+
+export const userProfileUpdateSchema = z
+  .object({
+    firstName: z.string().trim().min(1).max(100),
+    lastName: z.string().trim().min(1).max(100),
+    email: z.email().trim().toLowerCase().max(200),
+    phone: z.string().trim().max(30).nullable(),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+    reason,
+  })
+  .strict();
+export type UserProfileUpdate = z.infer<typeof userProfileUpdateSchema>;

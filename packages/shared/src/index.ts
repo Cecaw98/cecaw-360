@@ -26,3 +26,9 @@ export * from './schemas/search';
 export * from './imports/contract';
 export * from './schemas/imports';
 export * from './schemas/admin';
+
+export * from './schemas/administration';
+
+export * from './schemas/client-records';
+
+export * from './schemas/role-admin';
