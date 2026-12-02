@@ -42,3 +42,7 @@ tests/e2e/test-results/
 
 # Captures du scénario du 17/12 (régénérées à chaque exécution)
 tests/e2e/demo/screenshots/
+
+# Cache indépendant des recettes web, sans arrêter la démonstration
+.next-field-tests/
+apps/web/tsconfig.e2e.local.json

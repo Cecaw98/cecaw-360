@@ -122,3 +122,21 @@ et les mesures requises **avant toute utilisation avec des données réelles**.
 ## 11. À traiter aux étapes suivantes
 
 Contrôles réalisés à l'étape 5 (en-têtes, cookies, CORS, dépendances, revue statique) et points restant avant la production (Content-Security-Policy, documentation OpenAPI exposée, changement de mot de passe, revue ASVS / MASVS par un tiers) : voir `docs/testing/CONTROLES_QUALITE.md` §3.
+
+## Synchronisation automatique — D-034
+
+Le service worker utilise la même file chiffrée IndexedDB que l’application. Avant de transmettre, il compare le propriétaire de la file avec `/auth/me`, puis utilise les cookies HttpOnly et un CSRF obtenu en mémoire. Aucune session ni aucun secret supplémentaire ne sont persistés. Web Locks sérialise page, onglets et worker lorsqu’il est disponible ; les clés d’idempotence côté serveur restent la garantie contre les doublons. Session absente ou différente : file conservée, pas d’envoi sous le compte d’un tiers.
+
+Seuls les fichiers du shell PWA sont précachés. Aucun cache HTTP des réponses API, aucun GPS de fond. Les erreurs réseau restent en attente ; les erreurs métier restent visibles. Le service worker ne peut pas forcer le système d’exploitation à se réveiller, récupérer un réseau absent ou contourner une session expirée.
+
+La génération WebCrypto de la clé a été déplacée hors de la transaction IndexedDB, avec double vérification transactionnelle de la clé déjà créée par un autre contexte. Cela évite `PrematureCommitError` sans remplacer une clé existante.
+
+## Complément D-035
+
+L’agent consulte les clients et dossiers de son agence explicitement autorisée, y compris ceux affectés à un autre agent de cette agence. Aucun accès interagences implicite. Les références bancaires restent en lecture seule ; les consultations de prêts sont auditées. Chaque garantie/caution localisée doit dépendre du client sélectionné, avec transaction intégrale et rejeu idempotent. Les droits de lecture des lieux sont appliqués aussi aux fiches de consultation.
+
+La matrice des profils existants est réservée à role:manage, limitée au plafond statique approuvé et interdit de modifier un profil détenu par l’acteur. Motif, révision et journal transactionnel obligatoires. Réinitialiser un mot de passe révoque les sessions et ne journalise jamais le secret provisoire. Les données de prêts ne sont pas ajoutées au cache mobile ; les opérations de localisation utilisent la file chiffrée existante.
+
+D-036 : exception à l’interdiction de modifier un profil détenu pour ADMIN_IT, afin de rendre ses habilitations administrables. Les cinq droits essentiels de gestion de l’administration sont obligatoires et validés côté API, y compris lorsqu’une requête contourne l’interface. Plafond métier inchangé, motif, contrôle de révision et audit conservés.
+
+D-037 remplace expressément l’interdiction historique des opérations métier pour ADMIN_IT, à la demande de l’utilisateur pour la formation et l’assistance. Le profil reçoit l’union des habilitations et des équivalents AGENCY pour ses droits OWN ; ses agences attribuées restent la frontière d’accès. Aucun contournement des états métier, des rapports figés, de l’affectation des missions ou de la séparation auteur/contre-vérificateur. Les actions IT demeurent attribuées au compte IT dans l’audit.

@@ -38,3 +38,21 @@ exécuté et observé. Dernière mise à jour : **clôture de l'étape 4 (01/12/
 | Terminal sans connexion (parcours complet)                                                                                                                                                         | E2E T04                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | PASSED                                 |
 | Accès à une pièce sans permission                                                                                                                                                                  | `execution.test.ts` : agent d'une autre agence → 404                                                                                                                                                                                                                                                                                                                                                                                                                                     | PASSED                                 |
 | Promesse sans paiement confirmé, données bancaires manquantes, snapshot financier absent, formulaire incomplet, pièce trop volumineuse, synchronisation répétée, accès à une pièce sans permission | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | NOT_STARTED                            |
+
+## Complément Administration et Kanban — 01/12/2026
+
+PASSED sur une base de validation isolée :
+
+- Configurations : refus agent/visiteur/IT sans permission de seuil, valeur invalide refusée, motif et audit, conflit détecté ; sauvegarde et rechargement navigateur.
+- Projet : refus agent/visiteur, protection CSRF, création simultanée idempotente, rejeu différent refusé, déplacement sans effacement de l’échéance, révision périmée refusée, pagination et audit.
+- Interface : menu Administration, accès utilisateurs conservé, Kanban projet persistant, Kanban terrain visible par l’agent, administration refusée à l’agent, navigation à 375 pixels.
+
+Preuves : `apps/api/test/administration.test.ts`, `packages/shared/src/schemas/administration.test.ts`, `tests/e2e/specs/web.administration.spec.ts` et `web.admin.spec.ts`.
+
+## Complément prospect et synchronisation automatique — D-034
+
+- API : deux lieux avec coordonnées distinctes, transaction unique, historique des deux lieux, rejeu sans doublon ; adresse invalide et type dupliqué refusés. Compatibilité du format historique `location` conservée (`execution.test.ts`).
+- Moteur : programmation d’arrière-plan hors réseau, envoi au retour, refus d’une session d’un autre compte, verrou partagé et réutilisation de la même clé de rejeu, déclencheurs de reprise automatiques (`runtime.test.ts`).
+- Navigateur : `mobile.prospect-sync.spec.ts` valide deux captures GPS indépendantes et l’envoi sans clic au retour réseau, le traitement par service worker avec le JavaScript de la page suspendu (événement Sync livré par CDP), ainsi que le refus du formulaire aux comptes non habilités.
+- Commande de recette isolée, sans arrêter la démonstration : `pnpm --filter @cecaw/e2e exec playwright test --config=playwright.prospect-sync.config.ts` (ports 3101/4100, base TEST uniquement).
+- Vérification locale : formulaire à deux lieux et service worker actif sur `localhost:3001`, sans enregistrement de prospect supplémentaire.

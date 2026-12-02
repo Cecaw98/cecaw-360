@@ -383,3 +383,79 @@ Complète D-007 et §6.9. Validée par l'utilisateur le 2026-12-01.
 - Les chiffres de démonstration sont calculés sur une période glissante de 30 jours (D-026, D-027) ; ils ne sont exacts que si le seed est ancré au jour de la présentation.
 - **Le 17/12/2026 au matin** : réinitialisation de la base DEMO, seed avec `DEMO_ANCHOR_DATE=2026-12-17`, puis `pnpm demo:check`. Chaque répétition suit la même procédure, ancrée à son propre jour.
 - Toute réinitialisation reste soumise à l'accord explicite de l'utilisateur.
+
+## D-033 — Administration et deux tableaux Kanban
+
+Demande utilisateur du 01/12/2026 : un menu Administration pour les configurations et le Kanban du projet ; confirmation de deux tableaux (missions terrain et tâches de réalisation de CECAW 360).
+
+- Administration : point d’entrée protégé par les permissions existantes, visible sur ordinateur et petite résolution.
+- Configurations : modification des sept seuils existants par ADMIN_FONCTIONNEL, avec motif, contrôle de concurrence et audit transactionnel. Ce changement n’homologue aucune valeur provisoire et ne réécrit pas les rapports soumis.
+- Missions : tableau alimenté par les listes autorisées de l’API, filtrées par agence et affectation. Chaque colonne conserve sa pagination et son total. Les actions restent celles du détail de mission.
+- Projet : nouvelles permissions globales `project:read:GLOBAL` et `project:manage:GLOBAL`, uniquement pour ADMIN_FONCTIONNEL et ADMIN_IT. Les tâches ne contiennent pas de dossiers bancaires, sont stockées dans PostgreSQL et auditées ; création idempotente, révision pour empêcher les écrasements concurrents, aucun effacement automatique. Responsable sous forme de libellé libre.
+- Les tâches du projet sont un nouveau périmètre demandé, distinct des missions métier P1–P5. Les deux tableaux ne partagent aucun statut ni mutation.
+
+## D-034 — Prospect à deux lieux et synchronisation automatique
+
+Demandé par l’utilisateur le 01/12/2026 après essai local.
+
+- Un prospect peut être créé avec son lieu d’activité et son domicile dans la même transaction, chaque lieu ayant sa propre adresse, son quartier, sa ville et sa capture GPS ponctuelle. Un seul lieu de chaque type au sein de cette création ; au moins un lieu renseigné dans l’interface. Aucun GPS d’un lieu n’est recopié vers l’autre. Le format historique `location` reste accepté pour ne pas casser les opérations déjà en attente ; le nouveau format est `locations`.
+- Le formulaire et le lien « Prospect + » sont réservés aux profils autorisés. Un compte transverse sans droit de création n’accède plus à un formulaire qui échouerait faute d’agence. Pour OWN, seule l’agence de rattachement est proposée, jamais une agence choisie arbitrairement.
+- La synchronisation ne dépend plus d’un bouton principal : saisie, retour réseau, ouverture, focus, retour au premier plan et reprise périodique (15 secondes, avec backoff des erreurs réseau). L’écran Synchro montre les confirmations et erreurs ; une opération ne devient confirmée qu’après réponse du serveur.
+- Service worker personnalisé avec Background Sync lorsqu’il est supporté : traitement de la file chiffrée, vérification que la session courante appartient au propriétaire local, récupération du CSRF en mémoire, verrou Web Locks commun avec les pages et autres onglets. Aucune donnée bancaire en cache HTTP, aucun jeton longue durée dans IndexedDB/localStorage, aucune capture GPS de fond.
+- Les tâches d’arrière-plan restent soumises au navigateur, au système d’exploitation et à une session valide ; aucune garantie d’envoi si le navigateur est arrêté de force, le terminal éteint ou le réseau absent. Sur navigateur non compatible, l’envoi reste automatique tant que l’application est ouverte et reprend à la réouverture.
+
+## D-035 — Espace terrain, consultation des prêts et administration des habilitations
+
+Demandé par l’utilisateur le 01/12/2026 avec des références visuelles.
+
+- Accueil mobile : raccourcis carrés avec pictogrammes, visibles selon les droits effectifs ; accès à la recherche client et aux dossiers de prêts sur mobile et web.
+- AGENT_TERRAIN : lecture des clients, prêts, garanties/cautions et lieux, ainsi que création des lieux, dans son agence autorisée (AGENCY). La modification des lieux reste OWN. Migration explicite des anciens droits client/read et location/create/read OWN ; aucun élargissement GLOBAL. Recherche par nom, référence ou téléphone.
+- Les prêts, encours, garanties et cautions sont des références importées en lecture seule ; montants transmis en chaîne décimale, date de situation visible, aucune écriture bancaire. La consultation des prêts est auditée. Les dossiers financiers ne sont pas persistés dans le cache mobile.
+- Un client existant peut recevoir plusieurs lieux dans une opération atomique et idempotente : domicile, activité, emplacement de garantie, domicile et activité de caution. Chaque lieu garde sa propre capture GPS. L’API vérifie le rattachement de chaque propriétaire au client sélectionné et à son agence ; aucune création partielle en cas de refus. Le mobile transmet par sa file chiffrée et la synchronisation automatique existante.
+- Utilisateurs : recherche, création, modification des coordonnées, attribution des profils et agences, activation/désactivation et réinitialisation du mot de passe selon le périmètre autorisé. Le mot de passe provisoire n’est jamais audité et les sessions sont révoquées lors d’une réinitialisation.
+- Habilitations : matrice des neuf profils applicatifs existants, groupée par domaine, motif obligatoire et révision contre les modifications concurrentes. ADMIN_IT peut modifier les droits dans le plafond métier approuvé de chaque profil, jamais un profil qu’il porte. La session recharge les permissions à chaque requête. La création de profils personnalisés n’est pas livrée : le contrat RoleCode reste fermé.
+- Tableau projet : cinq colonnes, quatre indicateurs réels, recherche et filtres module/priorité/plateforme, étiquettes et vue par module. Les métriques portent sur la sélection filtrée ; aucune progression fictive. Les déplacements restent explicites par le formulaire Modifier / déplacer. La liste des tâches n’est pas un audit automatique de l’exécution du prompt Claude.
+
+## D-036 — Modification du profil Administrateur IT
+
+Correction demandée par l’utilisateur le 01/12/2026. Remplace l’interdiction générale de modifier son propre profil de D-035 pour ADMIN_IT uniquement : seul ce profil dispose de role:manage, l’interdiction précédente rendait sa matrice inutilisable.
+
+Le détenteur de role:manage:GLOBAL peut modifier ADMIN_IT, y compris s’il le porte. Les cinq permissions `agency:read:AGENCY`, `user:read:AGENCY`, `user:manage:AGENCY`, `role:read:GLOBAL` et `role:manage:GLOBAL` doivent être conservées. Le serveur refuse leur retrait, les cases sont verrouillées et identifiées dans la matrice, et Tout décocher les conserve. Les plafonds métier, le motif, la révision et l’audit restent obligatoires. Aucun droit de modification des rapports métier n’est ajouté à ADMIN_IT. Les autres profils détenus par l’acteur restent protégés contre leur propre modification.
+
+## D-037 — Administrateur IT : habilitations de tous les profils
+
+Demande explicite de l’utilisateur le 01/12/2026 pour permettre à l’IT d’organiser les formations et d’accompagner les utilisateurs. Remplace la restriction historique du §5.2 et des garde-fous documentés interdisant à ADMIN_IT les opérations sur les rapports métier.
+
+ADMIN_IT reçoit l’union de toutes les permissions des huit autres profils, complétée par les droits d’administration IT. Pour les opérations OWN, une permission AGENCY est également accordée afin qu’un compte transverse sans agence de rattachement puisse exercer dans ses agences explicitement attribuées. Le catalogue compte 84 permissions IT. Aucun GLOBAL n’est ajouté à une ressource d’agence, aucun périmètre utilisateur n’est élargi automatiquement.
+
+Migration additive des permissions et associations du rôle existant ; aucun seed ni effacement de DEMO. Les opérations métier restent soumises à leurs états, à l’affectation nécessaire pour exécuter une mission, au gel des rapports soumis, à l’interdiction de se contre-vérifier et au journal d’audit. Les permissions IT restent configurables, avec les cinq droits essentiels conservés selon D-036. Les nouvelles permissions prennent effet à la requête suivante ; l’interface recharge ses menus après actualisation ou reconnexion.
+
+
+## D-038 — Suivi des missions et suivi du portefeuille
+
+Demande utilisateur du 01/12/2026.
+
+- Les intitulés deviennent « Suivi des missions » et « Tableau de bord du projet », dans les menus et les pages, sans casser les adresses existantes.
+- Le suivi des missions adopte les cartes d’indicateurs, filtres et cinq colonnes colorées du tableau projet. Les statuts restent ceux du métier : À organiser (brouillon, planifiée, déclarée, reportée), Affectées/acceptées, En cours, À valider, Clôturées/annulées. Chaque carte affiche son statut exact ; annuler ne compte jamais comme clôturer. La progression est clôturées / total hors annulations, ou non calculable si ce total est nul. Compteurs et cartes utilisent les mêmes filtres de recherche, agence, domaine et priorité, et chaque colonne reste paginée.
+- « Suivi du portefeuille » ouvre une consultation des crédits sur web et mobile. Liste par crédit avec client et agence, référence source, statut, encours décimal, retard et date de situation ; filtres par recherche client/référence/téléphone, agence, retard et statut sur le web. Les agrégats web portent uniquement sur la sélection autorisée. Le mobile propose recherche et retard, sans cache persistant des données financières.
+- Chaque fiche crédit montre uniquement les garanties et cautions rattachées à ce crédit, leurs descriptions et localisations accessibles, avec statut de vérification et précision GPS. Les positions peuvent être visualisées sur une carte web OpenStreetMap à la demande, avec repli si le fond de carte échoue ; liens de carte disponibles aussi sur mobile. Un lieu sans GPS reste consultable sous forme d’adresse, sans point inventé.
+- API `/portfolio/loans`, `/portfolio/stats`, `/portfolio/loans/:id` : permission client/read ET loan/read, intersection des portées et agences attribuées. Les garanties/cautions et leurs lieux restent soumis à leurs droits de lecture. Références bancaires en lecture seule, montants en Decimal/chaînes, réponses privées sans cache HTTP, consultations et agrégats financiers audités. Le détail réutilise la sérialisation sécurisée des prêts du client avec filtre explicite du crédit demandé.
+- Les données restent celles du modèle de référence importé. Aucun échéancier bancaire, statut de mainlevée ou montant de garantie absent du modèle n’est inventé.
+
+## D-039 — Retours de recette du 02/12/2026 : habilitations, indicateurs, imports, terminaux, paramètres
+
+Demande de l’utilisateur du 02/12/2026, plan validé le même jour. Ordre d’exécution : A → D → C → E → F.
+
+- **A — Habilitations libres** (remplace, pour ce point, le plafond métier par profil de D-035 et D-037) : la matrice de chaque profil présente l’intégralité du catalogue des permissions (table `Permission`), et pas seulement celles du profil de référence. Toute permission du catalogue est attribuable à tout profil par le détenteur de `role:manage:GLOBAL`, avec motif obligatoire, révision anti-concurrence et audit. Les droits sortant du profil de référence (`ROLE_PERMISSIONS`) sont signalés « Hors profil de référence ». Restent inchangés : les cinq droits essentiels d’ADMIN_IT (D-036), l’interdiction de modifier un autre profil que l’on porte, et les contrôles objet par objet indépendants des permissions (périmètre d’agence, rapport soumis figé, interdiction de se contre-vérifier, affectation pour exécuter). Une permission absente du catalogue est refusée. Le seed DEMO rétablit les profils de référence.
+- **B — Création web d’agents, prospects et agences** : reportée. Accord de principe sur une permission `agency:manage:GLOBAL` (ADMIN_IT) pour la création d’agence, à mettre en œuvre lorsque le lot reprendra. La saisie d’un prospect depuis le web (avec ou sans GPS) est sursise.
+- **C — Indicateurs en tableau croisé** : lignes au choix (agence, agent, domaine, type de mission, semaine, mois), colonnes K01–K10, valeur avec numérateur et dénominateur. Les totaux sont recalculés sur l’ensemble, jamais additionnés (débiteurs distincts). États NON CALCULABLE / DONNÉES NON DISPONIBLES conservés, filtrage par périmètre, export CSV.
+- **D — Modèles d’import** : téléchargement d’un modèle CSV et JSON par entité, généré depuis le contrat partagé, avec une ligne d’exemple fictive et la description des colonnes.
+- **E — Terminaux sur le terrain** : carte de la dernière position ponctuelle connue par agent et terminal (captures existantes de visites, rapports et lieux), avec horodatages, précision et ancienneté ; au-delà d’un seuil paramétrable, la position est marquée ancienne. Aucun suivi continu ni tracé de parcours (règle 4). Consultation réservée aux profils d’encadrement (chef d’agence, superviseur, direction, ADMIN_IT), filtrée par agence et auditée.
+- **F — Paramétrage** : inventaire des valeurs métier encore codées en dur, puis déplacement dans une table de paramètres modifiable dans Administration › Configurations (motif, révision, audit). Secrets et réglages techniques restent dans `.env` ; les règles non négociables ne sont pas des paramètres.
+
+## D-040 — Bases de test toujours ancrées au jour réel
+
+Correctif du 02/12/2026, consécutif à six échecs des tests d’indicateurs et de recouvrement (K06 = 73 au lieu de 75).
+
+- **Cause** : `DEMO_ANCHOR_DATE` (fixée au 2026-12-01 pour la répétition, D-032) était héritée par le seed de la base de TEST, alors que les tests et les périodes par défaut de l’API se calculent depuis la date courante. Le lendemain, deux interventions du jeu pédagogique sortaient de la fenêtre glissante de 30 jours. Aucune régression du calcul : la base DEMO restait conforme (`demo:check` : 75 / 48 / 45).
+- **Règle** : les seeds des bases de TEST (tests d’intégration de l’API, tests de la base, Playwright) s’ancrent toujours sur la date du jour (`runSeed({ anchor: 'today' })`) et ignorent `DEMO_ANCHOR_DATE`. Cette variable ne concerne que la base DEMO, dont la procédure reste celle de D-032.

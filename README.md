@@ -61,3 +61,14 @@ Contrôle d'accès vérifié par l'API objet par objet et par périmètre d'agen
 uniquement ; trois horodatages distincts ; débiteurs comptés en distinct ; promesse ≠ paiement ;
 KPI jamais inventés ; aucune écriture vers CLOUDBANK / AUXOBANK ; aucun secret dans le code.
 Voir [CLAUDE.md](CLAUDE.md).
+
+## Administration et tableaux Kanban
+
+- **Administration** (`/admin`) : point d’entrée pour les utilisateurs, configurations, imports, audit et suivi du projet, selon les habilitations.
+- **Configurations métier** (`/admin/configurations`) : sept seuils existants (GPS, délais et alertes), modifiables par l’administrateur fonctionnel avec motif et audit. Les valeurs provisoires restent signalées ; les rapports soumis ne sont pas réécrits.
+- **Kanban du projet** (`/admin/project`) : tâches de réalisation de CECAW 360, distinctes des missions. Création, description, responsable libre, priorité, échéance, modification et passage entre À faire / En cours / À valider / Bloqué / Terminé. Accès réservé aux administrateurs fonctionnel et IT. Stockage serveur, pas dans localStorage. Le tableau est initialement vide : créer les tâches à suivre.
+- **Kanban des missions** (`/missions/kanban`) : colonnes correspondant aux statuts métier existants, recherche et filtre d’agence, pagination indépendante par colonne. Ouvrir une carte pour effectuer les actions autorisées ; aucun déplacement direct ne contourne le cycle de vie.
+
+Avant de démarrer une installation existante, appliquer `pnpm db:migrate` avec sa configuration locale. La migration `20261203100000_administration_project_tasks` ajoute les tâches projet et leurs permissions. Aucune réinitialisation de données n’est nécessaire.
+
+La gestion complète des agences, des versions de formulaires et des types de mission reste à développer : l’écran Configurations porte ici sur les seuils métier.

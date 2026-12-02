@@ -379,3 +379,77 @@ Jeu pédagogique de recouvrement : 120 éligibles, 75 avec action (62,5 %), 48 c
 - rapport final de livraison.
 
 Calendrier : aucun des scénarios du 17/12 n'est menacé.
+
+## Complément du 01/12/2026 — Administration et deux Kanban (D-033)
+
+Demande utilisateur : regrouper les configurations et le suivi du projet dans Administration ; fournir aussi un Kanban des missions terrain. Ce complément ne constitue pas la clôture globale de l’étape 5.
+
+**Livré** : menu Administration, accès utilisateurs/imports/audit selon les droits ; sept seuils métier modifiables et audités ; Kanban des missions par statut et périmètre, avec pagination par colonne ; Kanban de réalisation du projet avec création, description, responsable libre, priorité, échéance, changement de statut motivé, persistance PostgreSQL, idempotence et révision contre les écrasements concurrents. Navigation disponible sur petit écran.
+
+**Principaux fichiers** : `api/modules/administration/*`, `shared/schemas/administration.ts`, `web/app/(app)/admin/{page,layout}.tsx`, `admin/configurations`, `admin/project`, `missions/kanban`, `ProjectTask` et migration `20261203100000_administration_project_tasks`.
+
+**Validation observée** :
+
+- Installation : correction d’un verrou pnpm contenant deux documents YAML concaténés ; installation puis `pnpm install --frozen-lockfile --ignore-scripts` réussies.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build` : réussis.
+- `pnpm exec turbo run test --env-mode=loose` : 295 tests réussis (81 shared, 23 database, 12 mobile, 179 API). Le mode loose transmet les variables temporaires en l’absence de `.env` ; aucun secret n’est inscrit dans le dépôt.
+- Tests ciblés après ajustements : `administration.test.ts` côté API (4) et contrats shared (4), réussis.
+- `pnpm --filter @cecaw/e2e exec playwright test --project=web --no-deps web.administration.spec.ts web.admin.spec.ts` : 3 tests réussis. Configuration sauvegardée puis rechargée, tâche créée/déplacée et conservée après rechargement, navigation à 375 pixels sans débordement de page, accès terrain et administration séparés, non-régression des comptes et audit.
+- Capture du Kanban projet inspectée visuellement dans les résultats Playwright.
+- Dix migrations appliquées avec succès sur une nouvelle instance PostgreSQL temporaire (port 55436) et une base portant le marqueur TEST. Les bases existantes ne sont pas modifiées.
+
+**Défauts corrigés pendant validation** : les valeurs par défaut d’un schéma PATCH effaçaient l’échéance lors d’un déplacement ; le sélecteur de statut n’avait pas un libellé accessible exact ; le formulaire de rejeu après échec réseau relisait des champs désactivés. Tests et parcours corrigés puis rejoués.
+
+**Garde-fous** : droits et CSRF côté API ; missions toujours filtrées par périmètre ; nouvelle ressource projet explicitement globale et réservée aux administrateurs ; écritures métier et audit atomiques ; aucun accès ajouté aux rapports pour ADMIN_IT ; aucune modification du GPS, des paiements ou des instantanés soumis ; aucun secret ni `.env` ajouté.
+
+**Activation** : appliquer `pnpm db:migrate` sur l’installation cible avec son `.env`, puis redémarrer l’API et le web. Changement local, non publié et non déployé. F-023 reste partiel : gestion complète des agences, types de mission et formulaires à réaliser. Les tâches du projet ne sont pas préremplies avec des états supposés.
+
+## Correctifs du 01/12/2026 — Deux lieux prospect et synchronisation automatique (D-034)
+
+**Livré** : activité et domicile dans une même création de prospect, adresses et coordonnées indépendantes, format historique compatible, validation et transaction côté API. Formulaire réservé aux profils autorisés, agence OWN contrôlée. Plus de bouton principal « Synchroniser maintenant » : envoi après saisie et aux reprises réseau/focus/visibilité, intervalle de 15 s avec backoff, plus Background Sync sur les navigateurs compatibles.
+
+**Correctif technique** : la génération WebCrypto pendant la transaction de création de clé pouvait provoquer `PrematureCommitError`. Elle est désormais effectuée avant la transaction ; une seconde lecture transactionnelle protège contre la création concurrente par une page et un worker. Aucune clé existante ni file en attente n’est supprimée.
+
+**Validation** :
+
+- `pnpm test` : 301 tests réussis (81 shared, 23 database, 17 mobile, 180 API).
+- Typecheck et lint du monorepo réussis ; derniers ajustements mobiles revérifiés.
+- Construction de la PWA avec le service worker personnalisé réussie, également effectuée par la recette navigateur.
+- API `execution.test.ts` : 23 tests réussis, dont la double localisation, les historiques, le rejeu et le refus d’une adresse invalide sans création partielle.
+- `runtime.test.ts` : cinq tests (hors réseau et reprise, refus autre compte, verrou commun, rejeu après panne, déclencheurs automatiques).
+- Recette isolée sur 3101/4100, base TEST : double lieu et envoi automatique sans clic ; worker sans JavaScript de page actif ; compte transverse refusé ; non-régression rapport terrain hors connexion et ancien scénario prospect. Les tests historiques ont été adaptés aux groupes de champs et au champ texte Activité, maintenant distinct du choix de lieu.
+- L’application locale 3001 a été inspectée avec AGT-001 : les deux groupes sont visibles, le worker de développement est actif, aucune erreur de page. Aucun prospect ajouté dans la base DEMO par ce contrôle visuel.
+
+**Garde-fous** : GPS ponctuel pour chaque lieu, aucun suivi de fond ; pas d’auto-vérification du lieu ; clé d’idempotence conservée ; droits interagences maintenus ; file chiffrée et propriétaire comparé à la session avant envoi ; cache HTTP limité au shell ; aucun succès avant confirmation serveur, y compris pendant le chargement initial de l’écran Synchro. Aucun schéma bancaire inventé ni écriture externe.
+
+**Limites** : aucune PWA ne peut garantir l’exécution après un arrêt forcé du navigateur ou du téléphone. Le service worker dépend des API prises en charge et d’une session valide ; la reconnexion est nécessaire après expiration. Les tests CDP prouvent le traitement worker indépendant de la page, pas la politique de réveil d’un téléphone physique.
+
+La démonstration locale reste démarrée, les données saisies dans la base DEMO ne sont pas réinitialisées.
+
+## 01/12/2026 — D-035 : accueil terrain, clients/prêts et habilitations
+
+Livré : accueil mobile à boutons carrés et pictogrammes ; recherche clients par nom/code/téléphone sur mobile et web ; consultation paginée des dossiers de prêts, références de garanties/cautions et dates de situation ; formulaire multi-lieux pour client, garantie et caution avec GPS indépendant ; opération atomique et idempotente, file mobile chiffrée et synchronisation automatique. Migration explicite des permissions AGENT_TERRAIN vers le périmètre agence pour les consultations et la création de lieux.
+
+Administration : recherche utilisateurs enrichie, coordonnées et réinitialisation du mot de passe avec révocation des sessions ; matrice des profils existants, plafonds métier, refus sur son propre profil, motif et révision ; Kanban projet avec module, plateformes, étiquettes, indicateurs filtrés et vue par module.
+
+Validation finale :
+
+- `pnpm test` : 306 tests réussis (81 shared, 23 database, 17 mobile, 185 API). Les tests de seed repartent exclusivement d’une base TEST neuve ; le contrôle d’agence des lieux inclut désormais garanties et cautions.
+- `pnpm typecheck` et `pnpm lint` : réussis. Cache Next des recettes isolé et exclu du lint.
+- Recette Playwright isolée `playwright.prospect-sync.config.ts` : 10 tests réussis sur les ports 3100/3101/4100. Recherche client, montants décimaux, multi-lieux, reprise hors ligne, worker sans JavaScript de page actif, matrice avec sauvegarde/rechargement/restauration, filtrage Kanban et progression réelle, modification des coordonnées et réinitialisation du mot de passe.
+- API : refus interagences, rollback des lots incohérents, rejeu sans doublon, retrait des droits de création et lecture des lieux effectif immédiatement, conflit de révision et dépassement de plafond refusés, secret provisoire absent du journal.
+- Vérification visuelle sur les applications DEMO existantes : accueil mobile 3001 et Kanban web 3000 accessibles, aucune erreur JavaScript détectée. Aucune donnée métier créée par ce contrôle dans DEMO ; les migrations ont été appliquées sans réinitialisation de DEMO.
+
+Limites : création de profils personnalisés non livrée (neuf profils applicatifs existants) ; les prêts montrent les champs actuellement disponibles dans le modèle de référence, pas un dossier bancaire complet ni un encours en temps réel. Le Kanban reste alimenté par des tâches explicitement enregistrées et ne certifie pas l’exécution du prompt Claude. Les restrictions système de Background Sync indiquées en D-034 restent applicables.
+
+## 01/12/2026 — D-036 : matrice du profil Administrateur IT
+
+Correction de l’impasse où le seul profil habilité à gérer les rôles ne pouvait pas modifier sa propre matrice. ADMIN_IT est désormais modifiable avec conservation obligatoire de cinq droits essentiels d’administration ; le plafond métier et les restrictions sur les rapports restent inchangés. L’interface verrouille et identifie ces droits, y compris lors de Tout décocher. Les autres profils détenus restent protégés.
+
+Vérifications : 5 tests API field-workspace réussis (modification et restauration IT, refus de retrait des droits essentiels, refus sans habilitation, révision/audit existants) ; typecheck et lint du monorepo réussis ; parcours navigateur de matrice réussi (sauvegarde IT, rechargement et restauration, case essentielle verrouillée). Vérification locale DEMO de la matrice, sans enregistrement de changement de permissions.
+
+## 01/12/2026 — D-037 : habilitations IT pour formation et assistance
+
+ADMIN_IT reçoit les habilitations de tous les profils, avec équivalents AGENCY pour les opérations OWN dans ses agences attribuées (84 permissions). Migration additive `20261205100000_admin_it_all_profiles` appliquée avec succès sur DEMO et TEST, sans réinitialisation DEMO. Les comptes IT sont inclus dans le filtre des profils exécutants de la vue de charge lorsqu’ils ont une agence de rattachement. Les contrôles d’affectation et d’intégrité métier restent inchangés.
+
+Vérifications : suite complète `pnpm test`, 307 tests réussis (81 shared, 23 database, 17 mobile, 186 API) ; typecheck et lint réussis. Le test API vérifie l’union des permissions, l’accès aux modules métier et le refus des clients/prêts après retrait d’une agence du périmètre IT. Les attentes historiques refusant les consultations IT ont été remplacées selon D-037. Deux parcours navigateur ciblés réussis : matrice IT modifiable avec droits essentiels conservés ; accès aux menus métier web, habilitations rapports/configurations et raccourcis terrain mobile avec formulaire prospect utilisable. Connexions web/mobile isolées dans la recette pour éviter la redirection d’une session déjà ouverte. Contrôle local DEMO réussi des menus et droits IT, sans création de données métier.

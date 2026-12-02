@@ -85,3 +85,30 @@ pnpm db:seed
 
 Pour le jour J, fixer `DEMO_ANCHOR_DATE=2026-12-17` dans `.env` avant le seed (D-007), afin que
 « aujourd'hui », « en retard » et « échue » correspondent à la date de la présentation.
+
+## Prospection et transmission automatique (D-034)
+
+Dans la PWA, utiliser un profil terrain autorisé (par exemple `AGT-001`) et ouvrir **Prospect +**. Le lieu d’activité et le domicile ont chacun leur adresse et leur capture GPS ; cocher « Renseigner le domicile » pour enregistrer les deux ensemble. Ne capturer un GPS que sur le lieu concerné.
+
+Après enregistrement, la transmission part automatiquement ; l’écran Synchro sert au suivi et à la résolution des erreurs. Il ne faut plus cliquer sur « Synchroniser maintenant ». Sans réseau, la file reste sur le terminal ; elle reprend automatiquement au retour du réseau. Le service worker complète ce mécanisme en arrière-plan sur les navigateurs compatibles, sous réserve d’une session valide et des restrictions du téléphone. Si une mise à jour est proposée, l’appliquer après avoir terminé la saisie en cours.
+
+## Parcours clients, habilitations et tableau projet
+
+- Mobile : ouvrir http://localhost:3001 avec AGT-001 ; l’accueil affiche les raccourcis carrés. « Clients et prêts » recherche par nom, code ou téléphone dans l’agence autorisée. Ouvrir un client pour voir ses données et ses dossiers de prêts.
+- Sur la fiche, « Ajouter des localisations » permet de saisir plusieurs adresses ensemble. Chaque ligne sélectionne le client, une garantie ou une caution du dossier, son type de lieu et sa propre position GPS. Les boutons « Localiser cette garantie / cette caution » présélectionnent le propriétaire. Le mobile envoie automatiquement, y compris après une saisie hors réseau.
+- Web : http://localhost:3000/clients fournit la même consultation et l’ajout de plusieurs lieux, avec les droits du compte connecté. Les encours affichés sont ceux de l’extraction source datée.
+- AIT-01 : Administration → Utilisateurs et habilitations pour les comptes et leurs périmètres ; Administration → Rôles et permissions pour la matrice des profils existants. Les modifications demandent un motif et s’appliquent aux requêtes suivantes. Le profil Administrateur IT est modifiable, y compris par le compte IT connecté ; cinq permissions essentielles (agences, lecture/gestion des utilisateurs et des rôles) restent verrouillées pour conserver l’accès à l’administration. Les autres profils portés par le compte connecté restent en lecture seule.
+- AIT-01 ou ADF-01 : http://localhost:3000/admin/project pour le Kanban projet, ses filtres et sa vue par module. Les chiffres reflètent les tâches enregistrées ; alimenter ce tableau est distinct de l’audit du prompt initial.
+- Recette isolée : `pnpm --filter @cecaw/e2e exec playwright test --config=playwright.prospect-sync.config.ts` démarre les ports 3100/3101/4100 et utilise exclusivement la base TEST. Ne pas lancer une autre suite contre cette même base en parallèle.
+
+### Compte IT pour la formation (D-037)
+
+AIT-01 dispose désormais des habilitations de tous les profils (84 permissions), sur web et mobile, dans les agences qui lui sont attribuées. Actualiser la page ou se reconnecter pour afficher les nouveaux menus. Il peut consulter et utiliser les modules terrain, rapports, recouvrement, contrôle et administration. L’exécution d’une mission et de son rapport exige son affectation au compte IT ; les validations et protections des dossiers restent en vigueur.
+
+
+### Suivi des missions et portefeuille (D-038)
+
+- Web : « Suivi des missions » ouvre http://localhost:3000/missions/kanban, avec progression, retards, priorités, agences et domaines métier. La dernière colonne distingue bien les cartes clôturées et annulées. Le tableau projet se nomme « Tableau de bord du projet » dans Administration.
+- « Suivi du portefeuille » ouvre http://localhost:3000/portfolio. Rechercher un client ou une référence de crédit, filtrer, puis Consulter pour ouvrir ce crédit avec ses garanties et cautions. Chaque dossier affiche la date des données de référence ; la carte représente seulement les lieux dont le GPS est disponible.
+- Mobile : raccourci carré « Suivi du portefeuille » sur http://localhost:3001/today, recherche des crédits puis consultation de leurs garanties/cautions et liens vers les cartes des lieux. Les dossiers financiers se consultent en ligne.
+- AGT-001 voit les crédits de son agence ; AIT-01 voit ceux de ses agences attribuées. Les modifications de données terrain passent par la fiche client et ses formulaires existants ; aucune modification bancaire depuis le portefeuille.
