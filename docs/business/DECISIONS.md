@@ -459,3 +459,13 @@ Correctif du 02/12/2026, consécutif à six échecs des tests d’indicateurs et
 
 - **Cause** : `DEMO_ANCHOR_DATE` (fixée au 2026-12-01 pour la répétition, D-032) était héritée par le seed de la base de TEST, alors que les tests et les périodes par défaut de l’API se calculent depuis la date courante. Le lendemain, deux interventions du jeu pédagogique sortaient de la fenêtre glissante de 30 jours. Aucune régression du calcul : la base DEMO restait conforme (`demo:check` : 75 / 48 / 45).
 - **Règle** : les seeds des bases de TEST (tests d’intégration de l’API, tests de la base, Playwright) s’ancrent toujours sur la date du jour (`runSeed({ anchor: 'today' })`) et ignorent `DEMO_ANCHOR_DATE`. Cette variable ne concerne que la base DEMO, dont la procédure reste celle de D-032.
+
+## D-041 — Tableau croisé des indicateurs ; garanties et cautions saisies et importées
+
+Demande de l’utilisateur du 02/12/2026. L’utilisateur a délégué les arbitrages (« valide ce qui est logique ») ; les choix ci-dessous sont soumis à son analyse du résultat.
+
+- **Tableau croisé (lot C)** : `GET /dashboard/kpis/pivot?rows=agency|agent|domain|missionType|week|month`, mêmes filtres et même périmètre que `/dashboard/kpis`. Chaque ligne réutilise le calcul des KPI restreint au groupe ; le total est le KPI calculé sur l’ensemble des filtres, jamais une somme ni une moyenne des lignes. 100 lignes au plus. Les agents listés sont ceux ayant une activité dans la période et le périmètre (mission prévue, rapport soumis ou action échue). Semaines du lundi et mois civils à l’heure de Douala, tronqués aux bornes. Export CSV `kpi-pivot`, journalisé comme les autres exports.
+- **K06 à K08 « Non ventilable »** par agent, domaine et type de mission : ces indicateurs portent sur le portefeuille d’impayés d’une agence ; répéter le chiffre de l’agence sur chaque ligne serait trompeur. Ils restent calculés par agence, par période et au total.
+- **Aucune couleur de performance** dans le tableau : aucun seuil « bon / mauvais » n’est homologué.
+- **Garanties et cautions (lot G, à venir)** : ajout depuis la fiche crédit (mobile et web) et import web rattaché au crédit. Les éléments saisis portent `sourceSystem = CECAW360` et la mention « Déclarée sur le terrain, non rapprochée du système bancaire » ; aucune fusion automatique avec les références importées ; aucune écriture vers les systèmes bancaires. Permission `guarantee:create:AGENCY` pour AGENT_TERRAIN, SUPERVISEUR, CHEF_AGENCE et ADMIN_IT. Pas de valeur estimée de la garantie (donnée bancaire non définie par le modèle ; ajout possible sur décision métier). Remplace l’exclusion des garanties et cautions de l’import prévue par D-029.
+- **Ordre** : C → G → E → F ; lot B toujours reporté.

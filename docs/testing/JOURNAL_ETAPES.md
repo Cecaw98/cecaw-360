@@ -465,3 +465,11 @@ Retours de recette du 02/12 ; plan validé (ordre A → D → C → E → F, lot
 **Résultats des tests** : 323 Vitest réussis (95 shared, 23 database, 17 mobile, 189 API) ; 12 Playwright réussis (`field-workspace.spec.ts`, `web.imports.spec.ts`) sur la configuration isolée 3100/3101/4100, sans arrêter la démonstration locale. Typecheck et lint réussis.
 
 **Restant** : lots C (tableau croisé des indicateurs), E (terminaux sur le terrain), F (paramétrage) ; lot B reporté.
+
+## 02/12/2026 — D-041 lot C : tableau croisé des indicateurs
+
+- Bascule « Fiches / Tableau croisé » sur `/dashboard/kpis` ; lignes par agence, agent, domaine, type de mission, semaine ou mois ; colonnes K01–K10 masquables sans nouveau calcul ; valeur puis numérateur / dénominateur ; ligne « Total (recalculé) » ; export CSV journalisé.
+- Le total est le KPI global, jamais une somme : sur la base de test, 62,5 % (75/120), 40 % (48/120) et 45, identiques par agence et par agent. K06–K08 « Non ventilable » par agent, domaine et type de mission. Aucune couleur de performance (aucun seuil homologué).
+- Vérification visuelle (captures Playwright 1440 px) : correction d’une première version où les mentions longues élargissaient les colonnes et où masquer une colonne relançait le calcul.
+
+**Résultats des tests** : 338 Vitest réussis (103 shared, 23 database, 17 mobile, 195 API) en 183 s ; Playwright `web.kpi-pivot.spec.ts` réussi sur la configuration isolée. Typecheck et lint réussis.
