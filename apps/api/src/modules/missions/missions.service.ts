@@ -78,12 +78,16 @@ export class MissionsService {
 
   // ------------------------------------------------------------------ lecture
 
-  async list(user: AuthUser, query: MissionListQuery) {
+  private listWhere(
+    user: AuthUser,
+    query: MissionListQuery,
+    now = new Date(),
+  ): Prisma.MissionWhereInput {
     const scope = missionScopeWhere(user, 'read');
     if (!scope) throw forbidden();
-    const now = new Date();
     const filters: Prisma.MissionWhereInput[] = [scope];
     if (query.agencyId) filters.push({ agencyId: { in: query.agencyId } });
+    if (query.priority) filters.push({ priority: query.priority });
     if (query.agentId) filters.push({ assignedToId: query.agentId });
     if (query.status) filters.push({ status: { in: query.status } });
     if (query.domain) filters.push({ missionType: { domain: query.domain } });
@@ -105,12 +109,38 @@ export class MissionsService {
         ],
       });
     }
+    return { AND: filters };
+  }
+  async boardStats(user: AuthUser, query: MissionListQuery) {
+    const now = new Date();
+    const where = this.listWhere(user, query, now);
+    const [groups, late] = await this.prisma.$transaction([
+      this.prisma.mission.groupBy({ by: ['status'], where, _count: { _all: true } }),
+      this.prisma.mission.count({
+        where: { AND: [where, { scheduledEndAt: { lt: now }, status: { in: LATE_STATUSES } }] },
+      }),
+    ]);
+    const count = (status: string) => groups.find((g) => g.status === status)?._count._all ?? 0;
+    const total = groups.reduce((n, g) => n + g._count._all, 0);
+    const denominator = total - count('CANCELLED');
+    return {
+      total,
+      closed: count('CLOSED'),
+      working: count('IN_PROGRESS') + count('REPORT_SUBMITTED'),
+      late,
+      progress: denominator ? Math.round((count('CLOSED') * 100) / denominator) : null,
+      counts: groups.map((g) => ({ status: g.status, count: g._count._all })),
+    };
+  }
+  async list(user: AuthUser, query: MissionListQuery) {
+    const now = new Date();
+    const where = this.listWhere(user, query, now);
     const [field, dir] = query.sort.split(':') as [
       'scheduledStartAt' | 'createdAt',
       'asc' | 'desc',
     ];
     const { items, total } = await this.repo.list(
-      { AND: filters },
+      where,
       [
         field === 'scheduledStartAt'
           ? { scheduledStartAt: { sort: dir, nulls: 'last' } }
@@ -222,7 +252,7 @@ export class MissionsService {
         agencyId: { in: agencies },
         active: true,
         archivedAt: null,
-        roles: { some: { role: { code: { in: ['AGENT_TERRAIN', 'RECOUVREMENT'] } } } },
+        roles: { some: { role: { code: { in: ['AGENT_TERRAIN', 'RECOUVREMENT', 'ADMIN_IT'] } } } },
       },
       select: {
         id: true,

@@ -50,8 +50,8 @@ describe('T10 — recherche transversale', () => {
       'locations',
       'actions',
     ]);
-    // Administrateur IT : aucune donnée métier consultable.
-    expect((await get(ctx.app, ait, '/api/v1/search?q=MIS')).statusCode).toBe(403);
+    // D-037 : IT dispose des consultations métier dans ses agences attribuées.
+    expect((await get(ctx.app, ait, '/api/v1/search?q=MIS')).statusCode).toBe(200);
   });
 
   it('retrouve une mission et une action par leur référence', async () => {

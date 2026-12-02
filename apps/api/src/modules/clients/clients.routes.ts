@@ -1,3 +1,10 @@
+import {
+  portfolioQuerySchema,
+  portfolioLoanSchema,
+  portfolioLoanSummarySchema,
+  portfolioStatsSchema,
+} from '@cecaw/shared';
+import { loanRecordSchema } from '@cecaw/shared';
 import { PROSPECT_STATUSES, paginationQuerySchema, uuidParamSchema } from '@cecaw/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -83,6 +90,53 @@ export const clientsRoutes: FastifyPluginAsyncZod<{ service: ClientsService }> =
   app,
   { service },
 ) => {
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('cache-control', 'private, no-store');
+  });
+
+  const portfolioAuth = [
+    app.authenticate,
+    requirePermission('client', 'read'),
+    requirePermission('loan', 'read'),
+  ];
+  const meta = (r: { id: string; ip: string }) => ({ requestId: r.id, ipAddress: r.ip });
+  app.get(
+    '/portfolio/loans',
+    {
+      preHandler: portfolioAuth,
+      schema: {
+        tags: ['Portefeuille'],
+        querystring: portfolioQuerySchema,
+        response: { 200: listOf(portfolioLoanSummarySchema), ...errorResponses(400, 401, 403) },
+      },
+    },
+    (r) => service.portfolio(userOf(r), r.query, meta(r)),
+  );
+  app.get(
+    '/portfolio/stats',
+    {
+      preHandler: portfolioAuth,
+      schema: {
+        tags: ['Portefeuille'],
+        querystring: portfolioQuerySchema,
+        response: { 200: portfolioStatsSchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    (r) => service.portfolioStats(userOf(r), r.query, meta(r)),
+  );
+  app.get(
+    '/portfolio/loans/:id',
+    {
+      preHandler: portfolioAuth,
+      schema: {
+        tags: ['Portefeuille'],
+        params: uuidParamSchema,
+        response: { 200: portfolioLoanSchema, ...errorResponses(400, 401, 403, 404) },
+      },
+    },
+    (r) => service.portfolioDetail(userOf(r), r.params.id, meta(r)),
+  );
+
   app.get(
     '/clients',
     {
@@ -109,6 +163,25 @@ export const clientsRoutes: FastifyPluginAsyncZod<{ service: ClientsService }> =
       },
     },
     (request) => service.getClient(userOf(request), request.params.id),
+  );
+
+  app.get(
+    '/clients/:id/loans',
+    {
+      preHandler: [app.authenticate, requirePermission('loan', 'read')],
+      schema: {
+        tags: ['Clients et prospects'],
+        summary: 'Dossiers de prêts en lecture seule',
+        params: uuidParamSchema,
+        querystring: paginationQuerySchema,
+        response: { 200: listOf(loanRecordSchema), ...errorResponses(400, 401, 403, 404) },
+      },
+    },
+    (req) =>
+      service.clientLoans(userOf(req), req.params.id, req.query, {
+        requestId: req.id,
+        ipAddress: req.ip,
+      }),
   );
 
   app.get(

@@ -461,32 +461,21 @@ describe('Calendrier (F-004) et charge des agents', () => {
 });
 
 describe('Clients et prospects (lecture)', () => {
-  it('un agent ne voit que ses clients et les cibles de ses missions ; 404 pour les autres', async () => {
+  it('un agent recherche les clients de son agence, sans accès aux autres agences', async () => {
     const res = await get(ctx.app, agt001, '/api/v1/clients?pageSize=100');
     expect(res.statusCode).toBe(200);
-    const listedIds: string[] = res.json().items.map((c: { id: string }) => c.id);
-    const targets = new Set(
-      (
-        await ctx.prisma.mission.findMany({
-          where: { assignedToId: ids.AGT001, targetType: 'CLIENT', status: { not: 'CANCELLED' } },
-          select: { targetId: true },
-        })
-      ).map((m) => m.targetId),
-    );
-    const listed = await ctx.prisma.clientReference.findMany({ where: { id: { in: listedIds } } });
-    expect(listed.every((c) => c.assignedAgentId === ids.AGT001 || targets.has(c.id))).toBe(true);
-    const other = await ctx.prisma.clientReference.findFirst({
-      where: {
-        agencyId: ids.AG01,
-        NOT: { assignedAgentId: ids.AGT001 },
-        id: { notIn: [...targets] },
-      },
+    expect(res.json().items.length).toBeGreaterThan(0);
+    expect(
+      res.json().items.every((c: { agency: { id: string } }) => c.agency.id === ids.AG01),
+    ).toBe(true);
+    const other = await ctx.prisma.clientReference.findFirstOrThrow({
+      where: { agencyId: ids.AG01, NOT: { assignedAgentId: ids.AGT001 } },
     });
-    if (other)
-      expect((await get(ctx.app, agt001, `/api/v1/clients/${other.id}`)).statusCode).toBe(404);
+    expect((await get(ctx.app, agt001, `/api/v1/clients/${other.id}`)).statusCode).toBe(200);
+    expect((await get(ctx.app, agt001, `/api/v1/clients/${ids.client02}`)).statusCode).toBe(404);
   });
 
-  it('l’accès à la cible suit l’affectation de la mission (perdu après réaffectation)', async () => {
+  it('la fiche client reste accessible dans l’agence mais ses missions suivent leur affectation', async () => {
     // Client dédié : ni affecté à AGT-001, ni cible d'une de ses missions.
     const free = await ctx.prisma.clientReference.create({
       data: {
@@ -499,7 +488,9 @@ describe('Clients et prospects (lecture)', () => {
         assignedAgentId: ids.AGT002!,
       },
     });
-    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(404);
+    expect(
+      (await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).json().recentMissions,
+    ).toEqual([]);
     const m = await create(
       sup01,
       basePayload({
@@ -509,11 +500,17 @@ describe('Clients et prospects (lecture)', () => {
       }),
     );
     expect(m.statusCode).toBe(201);
-    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(200);
+    expect(
+      (await get(ctx.app, agt001, `/api/v1/clients/${free.id}`))
+        .json()
+        .recentMissions.map((m: { id: string }) => m.id),
+    ).toContain(m.json().id);
     await post(ctx.app, sup01, `/api/v1/missions/${m.json().id}/assign`, {
       payload: { agentId: ids.AGT002, reason: 'Rééquilibrage' },
     });
-    expect((await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).statusCode).toBe(404);
+    expect(
+      (await get(ctx.app, agt001, `/api/v1/clients/${free.id}`)).json().recentMissions,
+    ).toEqual([]);
   });
 
   it('un superviseur lit la fiche d’un client de son agence, pas celle d’une autre agence', async () => {
@@ -521,5 +518,35 @@ describe('Clients et prospects (lecture)', () => {
     expect(own.statusCode).toBe(200);
     expect(own.json()).toHaveProperty('locations');
     expect((await get(ctx.app, sup01, `/api/v1/clients/${ids.client02}`)).statusCode).toBe(404);
+  });
+});
+
+describe('Suivi des missions', () => {
+  it('les indicateurs suivent les filtres et le périmètre des listes, avec regroupement complet des statuts', async () => {
+    const response = await get(ctx.app, agt001, '/api/v1/missions/board-stats');
+    expect(response.statusCode, response.body).toBe(200);
+    const board = response.json();
+    expect(board.total).toBe(
+      (await get(ctx.app, agt001, '/api/v1/missions?pageSize=1')).json().total,
+    );
+    expect(board.late).toBe(
+      (await get(ctx.app, agt001, '/api/v1/missions?pageSize=1&late=true')).json().total,
+    );
+    expect(board.counts.reduce((n: number, g: { count: number }) => n + g.count, 0)).toBe(
+      board.total,
+    );
+    const high = (await get(ctx.app, agt001, '/api/v1/missions/board-stats?priority=HIGH')).json();
+    expect(high.total).toBe(
+      (await get(ctx.app, agt001, '/api/v1/missions?priority=HIGH&pageSize=1')).json().total,
+    );
+    const foreign = await get(ctx.app, agt001, `/api/v1/missions/board-stats?agencyId=${ids.AG02}`);
+    expect(foreign.json()).toMatchObject({ total: 0, late: 0, progress: null, counts: [] });
+    expect((await get(ctx.app, null, '/api/v1/missions/board-stats')).statusCode).toBe(401);
+    const empty = await get(
+      ctx.app,
+      sup01,
+      `/api/v1/missions/board-stats?q=ABSENT-${randomUUID()}`,
+    );
+    expect(empty.json()).toMatchObject({ total: 0, progress: null });
   });
 });

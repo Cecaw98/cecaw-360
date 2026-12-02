@@ -1,3 +1,4 @@
+import { clientPlacesCreateSchema } from '@cecaw/shared';
 // Routes de l'exécution terrain (module 2) : visites, rapports, preuves, prospects, lieux.
 // Toutes les créations rejouables depuis la file hors connexion exigent un Idempotency-Key.
 import { createHash } from 'node:crypto';
@@ -410,6 +411,23 @@ export const executionRoutes: FastifyPluginAsyncZod<Deps> = async (app, deps) =>
     (request, reply) =>
       idempotent(request, reply, '/prospects', request.body, 201, (tx) =>
         deps.field.createProspect(tx, userOf(request), request.body, metaOf(request)),
+      ),
+  );
+
+  app.post(
+    '/clients/:id/locations',
+    {
+      preHandler: [app.authenticate, requirePermission('location', 'create')],
+      schema: {
+        tags: ['Clients et prospects'],
+        summary: 'Ajouter les localisations du client et de ses dossiers',
+        params: uuidParamSchema,
+        body: clientPlacesCreateSchema,
+      },
+    },
+    (req, reply) =>
+      idempotent(req, reply, `/clients/${req.params.id}/locations`, req.body, 201, (tx) =>
+        deps.field.createClientLocations(tx, userOf(req), req.params.id, req.body, metaOf(req)),
       ),
   );
 

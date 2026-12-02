@@ -509,6 +509,59 @@ describe('Prospects et lieux (scénario 1, F-013)', () => {
     ids.prospectLocation = p.location.id;
   });
 
+  it('crée domicile et activité atomiquement avec des coordonnées indépendantes et sans doublon au rejeu', async () => {
+    const body = {
+      firstName: 'Deux',
+      lastName: 'Lieux',
+      businessName: `Double-${key()}`,
+      agencyId: ids.AG01,
+      recordedAtDevice: now(),
+      locations: [
+        {
+          locationType: 'BUSINESS',
+          addressText: 'Marché fictif',
+          gps: { latitude: 4.05, longitude: 9.7, accuracyMeters: 12, capturedAtDevice: now() },
+        },
+        {
+          locationType: 'HOME',
+          addressText: 'Domicile fictif',
+          gps: { latitude: 4.08, longitude: 9.73, accuracyMeters: 18, capturedAtDevice: now() },
+        },
+      ],
+    };
+    const k = key();
+    const res = await send(agt001, '/api/v1/prospects', body, { key: k });
+    expect(res.statusCode, res.body).toBe(201);
+    const p = res.json();
+    expect(p.locations).toHaveLength(2);
+    expect(p.locations[0]).toMatchObject({ locationType: 'BUSINESS', latitude: 4.05 });
+    expect(p.locations[1]).toMatchObject({ locationType: 'HOME', latitude: 4.08 });
+    expect((await send(agt001, '/api/v1/prospects', body, { key: k })).json().id).toBe(p.id);
+    expect(await ctx.prisma.location.count({ where: { ownerId: p.id } })).toBe(2);
+    expect(
+      await ctx.prisma.locationHistory.count({
+        where: { locationId: { in: p.locations.map((l: { id: string }) => l.id) } },
+      }),
+    ).toBe(2);
+    const malformed = {
+      ...body,
+      businessName: `Invalid-${key()}`,
+      locations: [body.locations[0], { ...body.locations[1], addressText: 'x' }],
+    };
+    expect((await send(agt001, '/api/v1/prospects', malformed)).statusCode).toBe(400);
+    expect(
+      await ctx.prisma.prospect.count({ where: { businessName: malformed.businessName } }),
+    ).toBe(0);
+    expect(
+      (
+        await send(agt001, '/api/v1/prospects', {
+          ...body,
+          locations: [body.locations[0], body.locations[0]],
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
   it('refuse la création d’un prospect dans une autre agence', async () => {
     const ag02 = (await ctx.prisma.agency.findUniqueOrThrow({ where: { code: 'AG-02' } })).id;
     const res = await send(agt001, '/api/v1/prospects', {

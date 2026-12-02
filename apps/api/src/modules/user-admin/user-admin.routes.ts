@@ -1,3 +1,4 @@
+import { userProfileUpdateSchema } from '@cecaw/shared';
 // Routes d'administration des utilisateurs (F-023, §5.3, D-030).
 import {
   adminUserListQuerySchema,
@@ -98,6 +99,27 @@ export const userAdminRoutes: FastifyPluginAsyncZod<{ service: UserAdminService 
     c.updateScope,
   );
 
+  app.patch(
+    '/admin/users/:id/profile',
+    {
+      preHandler: auth('manage'),
+      schema: { tags, params: uuidParamSchema, body: userProfileUpdateSchema, response: write },
+    },
+    c.updateProfile,
+  );
+  app.post(
+    '/admin/users/:id/reset-password',
+    {
+      preHandler: auth('manage'),
+      schema: {
+        tags,
+        params: uuidParamSchema,
+        body: userStatusSchema,
+        response: { 200: userCreatedSchema, ...errorResponses(400, 401, 403, 404, 422) },
+      },
+    },
+    c.resetPassword,
+  );
   app.post(
     '/admin/users/:id/deactivate',
     {

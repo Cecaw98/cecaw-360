@@ -1,3 +1,5 @@
+import { administrationRoutes } from './modules/administration/administration.routes.js';
+import { AdministrationService } from './modules/administration/administration.service.js';
 // Construction de l'application Fastify (utilisée par server.ts et par les tests).
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
@@ -246,9 +248,12 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
         service: verifications,
         idempotency: new IdempotencyService(prisma),
       });
-      const clients = new ClientsService(prisma);
+      const clients = new ClientsService(prisma, audit);
       const field = new FieldService(prisma, audit);
       await api.register(clientsRoutes, { service: clients });
+      await api.register(administrationRoutes, {
+        service: new AdministrationService(prisma, audit),
+      });
       await api.register(userAdminRoutes, { service: new UserAdminService(prisma, audit) });
       await api.register(auditRoutes, { service: new AuditReadService(prisma, audit) });
       await api.register(importsRoutes, {

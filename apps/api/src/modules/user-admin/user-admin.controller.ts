@@ -1,3 +1,4 @@
+import type { UserProfileUpdate } from '@cecaw/shared';
 // Contrôleur de l'administration des utilisateurs : traduction HTTP <-> service, sans règle métier.
 import type {
   UserCreateInput,
@@ -36,6 +37,20 @@ export class UserAdminController {
     return reply.code(201).send(created);
   };
 
+  updateProfile = (request: FastifyRequest<Id & { Body: UserProfileUpdate }>) =>
+    this.service.updateProfile(userOf(request), request.params.id, request.body, metaOf(request));
+  resetPassword = async (
+    request: FastifyRequest<Id & { Body: { reason: string } }>,
+    reply: FastifyReply,
+  ) => {
+    reply.header('cache-control', 'no-store');
+    return this.service.resetPassword(
+      userOf(request),
+      request.params.id,
+      request.body.reason,
+      metaOf(request),
+    );
+  };
   updateRoles = (request: FastifyRequest<Id & { Body: UserRolesUpdateInput }>) =>
     this.service.updateRoles(userOf(request), request.params.id, request.body, metaOf(request));
 

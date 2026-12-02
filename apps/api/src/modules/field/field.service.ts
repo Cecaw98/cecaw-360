@@ -1,3 +1,4 @@
+import type { ClientPlacesCreate } from '@cecaw/shared';
 // Prospects et lieux saisis sur le terrain (scénario 1, F-013, §3.6).
 // - Lieux polymorphiques : le propriétaire est validé et son agence impose celle du lieu ;
 // - toute modification d'un lieu est motivée et historisée (LocationHistory, ajout seul) ;
@@ -54,47 +55,72 @@ export class FieldService {
   private async ownerFor(
     db: Db,
     user: AuthUser,
-    ownerType: 'CLIENT' | 'PROSPECT',
+    ownerType: 'CLIENT' | 'PROSPECT' | 'GUARANTEE' | 'GUARANTOR',
     ownerId: string,
     action: 'read' | 'create' | 'update',
   ) {
     const scope = grantedScope(user.permissions, 'location', action);
     if (!scope) throw forbidden();
-    const agencies = accessibleAgencyIds(user, scope);
-    const owner =
-      ownerType === 'CLIENT'
-        ? await db.clientReference.findUnique({
-            where: { id: ownerId },
-            select: { agencyId: true, assignedAgentId: true },
-          })
-        : await db.prospect
-            .findUnique({
-              where: { id: ownerId },
-              select: { agencyId: true, assignedAgentId: true, createdById: true },
-            })
-            .then((p) =>
-              p
-                ? {
-                    agencyId: p.agencyId,
-                    assignedAgentId: p.assignedAgentId,
-                    createdById: p.createdById,
-                  }
-                : null,
-            );
-    const mine =
-      !!owner &&
-      (owner.assignedAgentId === user.id ||
-        ('createdById' in owner && owner.createdById === user.id));
-    if (!owner || !agencies.includes(owner.agencyId) || (scope === 'OWN' && !mine)) {
-      throw notFound('Propriétaire du lieu introuvable ou hors de votre périmètre.');
+    let owner: {
+      agencyId: string;
+      assignedAgentId: string | null;
+      createdById?: string | null;
+      clientId?: string;
+    } | null = null;
+    if (ownerType === 'CLIENT') {
+      const c = await db.clientReference.findUnique({
+        where: { id: ownerId },
+        select: { id: true, agencyId: true, assignedAgentId: true },
+      });
+      if (c) owner = { ...c, clientId: c.id };
+    } else if (ownerType === 'PROSPECT')
+      owner = await db.prospect.findUnique({
+        where: { id: ownerId },
+        select: { agencyId: true, assignedAgentId: true, createdById: true },
+      });
+    else {
+      const include = {
+        loan: {
+          select: {
+            agencyId: true,
+            client: { select: { id: true, agencyId: true, assignedAgentId: true } },
+          },
+        },
+      } as const;
+      const ref =
+        ownerType === 'GUARANTEE'
+          ? await db.guaranteeReference.findUnique({ where: { id: ownerId }, include })
+          : await db.guarantorReference.findUnique({ where: { id: ownerId }, include });
+      const gs = grantedScope(user.permissions, 'guarantee', 'read');
+      const ls = grantedScope(user.permissions, 'loan', 'read');
+      if (
+        ref &&
+        gs &&
+        ls &&
+        ref.loan.agencyId === ref.loan.client.agencyId &&
+        accessibleAgencyIds(user, gs).includes(ref.loan.agencyId) &&
+        accessibleAgencyIds(user, ls).includes(ref.loan.agencyId)
+      )
+        owner = {
+          agencyId: ref.loan.agencyId,
+          assignedAgentId: ref.loan.client.assignedAgentId,
+          clientId: ref.loan.client.id,
+        };
     }
-    return { agencyId: owner.agencyId, scope };
+    const mine = !!owner && (owner.assignedAgentId === user.id || owner.createdById === user.id);
+    if (
+      !owner ||
+      !accessibleAgencyIds(user, scope).includes(owner.agencyId) ||
+      (scope === 'OWN' && !mine)
+    )
+      throw notFound('Propriétaire du lieu introuvable ou hors de votre périmètre.');
+    return { agencyId: owner.agencyId, scope, clientId: owner.clientId, mine };
   }
 
   private async createLocationIn(
     tx: Tx,
     user: AuthUser,
-    ownerType: 'CLIENT' | 'PROSPECT',
+    ownerType: 'CLIENT' | 'PROSPECT' | 'GUARANTEE' | 'GUARANTOR',
     ownerId: string,
     agencyId: string,
     input: LocationInput,
@@ -178,17 +204,12 @@ export class FieldService {
       requestId: meta.requestId,
       ipAddress: meta.ipAddress,
     });
-    const location = input.location
-      ? await this.createLocationIn(
-          tx,
-          user,
-          'PROSPECT',
-          prospect.id,
-          input.agencyId,
-          input.location,
-          meta,
-        )
-      : null;
+    const locations = [];
+    for (const place of input.locations ?? (input.location ? [input.location] : [])) {
+      locations.push(
+        await this.createLocationIn(tx, user, 'PROSPECT', prospect.id, input.agencyId, place, meta),
+      );
+    }
     return {
       id: prospect.id,
       reference: prospect.reference,
@@ -197,7 +218,8 @@ export class FieldService {
       businessName: prospect.businessName,
       status: prospect.status,
       agencyId: prospect.agencyId,
-      location,
+      location: locations[0] ?? null,
+      locations,
     };
   }
 
@@ -242,11 +264,59 @@ export class FieldService {
   async createLocation(
     tx: Tx,
     user: AuthUser,
-    input: LocationInput & { ownerType: 'CLIENT' | 'PROSPECT'; ownerId: string },
+    input: LocationInput & {
+      ownerType: 'CLIENT' | 'PROSPECT' | 'GUARANTEE' | 'GUARANTOR';
+      ownerId: string;
+    },
     meta: Meta,
   ) {
     const { agencyId } = await this.ownerFor(tx, user, input.ownerType, input.ownerId, 'create');
     return this.createLocationIn(tx, user, input.ownerType, input.ownerId, agencyId, input, meta);
+  }
+
+  async createClientLocations(
+    tx: Tx,
+    user: AuthUser,
+    clientId: string,
+    input: ClientPlacesCreate,
+    meta: Meta,
+  ) {
+    const base = await this.ownerFor(tx, user, 'CLIENT', clientId, 'create');
+    const cs = grantedScope(user.permissions, 'client', 'read');
+    if (
+      !cs ||
+      !accessibleAgencyIds(user, cs).includes(base.agencyId) ||
+      (cs === 'OWN' && !base.mine)
+    )
+      throw notFound();
+    const items = [];
+    for (const place of input.locations) {
+      const owner = await this.ownerFor(tx, user, place.ownerType, place.ownerId, 'create');
+      if (owner.clientId !== clientId || owner.agencyId !== base.agencyId)
+        throw notFound('Ce lieu ne correspond pas au dossier du client sélectionné.');
+      items.push(
+        await this.createLocationIn(
+          tx,
+          user,
+          place.ownerType,
+          place.ownerId,
+          owner.agencyId,
+          place,
+          meta,
+        ),
+      );
+    }
+    await this.audit.appendWithin(tx, {
+      actorId: user.id,
+      action: 'CLIENT_LOCATIONS_CREATED',
+      entityType: 'ClientReference',
+      entityId: clientId,
+      agencyId: base.agencyId,
+      after: { count: items.length, recordedAtDevice: input.recordedAtDevice },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return { id: clientId, items };
   }
 
   async updateLocation(
@@ -261,8 +331,7 @@ export class FieldService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       const loc = await tx.location.findUnique({ where: { id } });
-      if (!loc || (loc.ownerType !== 'CLIENT' && loc.ownerType !== 'PROSPECT'))
-        throw notFound('Lieu introuvable ou hors de votre périmètre.');
+      if (!loc) throw notFound('Lieu introuvable ou hors de votre périmètre.');
       const { scope } = await this.ownerFor(tx, user, loc.ownerType, loc.ownerId, 'update');
       if (input.verificationStatus === 'VERIFIED' && scope !== 'AGENCY') {
         throw forbidden('La vérification d’un lieu relève de l’encadrement de l’agence.');
@@ -414,8 +483,7 @@ export class FieldService {
 
   async history(user: AuthUser, id: string) {
     const loc = await this.prisma.location.findUnique({ where: { id } });
-    if (!loc || (loc.ownerType !== 'CLIENT' && loc.ownerType !== 'PROSPECT'))
-      throw notFound('Lieu introuvable ou hors de votre périmètre.');
+    if (!loc) throw notFound('Lieu introuvable ou hors de votre périmètre.');
     await this.ownerFor(this.prisma, user, loc.ownerType, loc.ownerId, 'read');
     const rows = await this.prisma.locationHistory.findMany({
       where: { locationId: id },

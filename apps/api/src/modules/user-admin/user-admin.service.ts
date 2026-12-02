@@ -1,3 +1,4 @@
+import type { UserProfileUpdate } from '@cecaw/shared';
 // Administration minimale des utilisateurs (F-023, §5.3, D-030).
 // Garde-fous :
 // - périmètre : on ne gère qu'un compte dont TOUT le périmètre (agence de rattachement et agences
@@ -91,6 +92,7 @@ export class UserAdminService {
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       lockedUntil: u.lockedUntil?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
+      updatedAt: u.updatedAt.toISOString(),
       manageable: canManage && u.id !== actor.id,
     };
   }
@@ -116,6 +118,10 @@ export class UserAdminService {
                   { employeeCode: { contains: q.q, mode: 'insensitive' } },
                   { lastName: { contains: q.q, mode: 'insensitive' } },
                   { firstName: { contains: q.q, mode: 'insensitive' } },
+                  { phone: { contains: q.q } },
+                  { email: { contains: q.q, mode: 'insensitive' } },
+                  { agency: { name: { contains: q.q, mode: 'insensitive' } } },
+                  { roles: { some: { role: { name: { contains: q.q, mode: 'insensitive' } } } } },
                 ],
               },
             }
@@ -339,5 +345,67 @@ export class UserAdminService {
       });
     });
     return this.get(actor, id);
+  }
+  async updateProfile(actor: AuthUser, id: string, body: UserProfileUpdate, meta: AdminMeta) {
+    this.assertNotSelf(actor, id);
+    await this.prisma.$transaction(async (tx) => {
+      const { u } = await this.load(tx, actor, id, 'manage');
+      const conflict = await tx.user.findFirst({
+        where: { email: body.email, id: { not: id } },
+        select: { id: true },
+      });
+      if (conflict) throw new AppError('CONFLICT', 'Cette adresse e-mail est déjà utilisée.');
+      const { reason, expectedUpdatedAt, ...data } = body;
+      const changed = await tx.user.updateMany({
+        where: { id, updatedAt: new Date(expectedUpdatedAt) },
+        data,
+      });
+      if (!changed.count)
+        throw new AppError('CONFLICT', 'Le compte a été modifié. Rechargez sa fiche.');
+      await this.audit.appendWithin(tx, {
+        actorId: actor.id,
+        action: 'USER_PROFILE_UPDATED',
+        entityType: 'User',
+        entityId: id,
+        agencyId: u.agencyId,
+        before: { firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone },
+        after: data,
+        reason,
+        ...meta,
+      });
+    });
+    return this.get(actor, id);
+  }
+  async resetPassword(actor: AuthUser, id: string, reason: string, meta: AdminMeta) {
+    this.assertNotSelf(actor, id);
+    const temporaryPassword = randomBytes(12).toString('base64url');
+    const passwordHash = await hashPassword(temporaryPassword);
+    await this.prisma.$transaction(async (tx) => {
+      const { u } = await this.load(tx, actor, id, 'manage');
+      await tx.user.update({
+        where: { id },
+        data: {
+          passwordHash,
+          passwordChangedAt: new Date(),
+          failedLoginCount: 0,
+          lockedUntil: null,
+        },
+      });
+      const revoked = await tx.refreshSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'PASSWORD_RESET' },
+      });
+      await this.audit.appendWithin(tx, {
+        actorId: actor.id,
+        action: 'USER_PASSWORD_RESET',
+        entityType: 'User',
+        entityId: id,
+        agencyId: u.agencyId,
+        after: { sessionsRevoked: revoked.count },
+        reason,
+        ...meta,
+      });
+    });
+    return { user: await this.get(actor, id), temporaryPassword };
   }
 }

@@ -1,3 +1,4 @@
+import { missionBoardStatsSchema } from '@cecaw/shared';
 // Routes missions (§8). Le preHandler vérifie la permission au niveau de l'endpoint ;
 // le service contrôle ensuite chaque mission (périmètre, propriété, transition).
 import {
@@ -80,6 +81,22 @@ export const missionsRoutes: FastifyPluginAsyncZod<{
     requirePermission(resource, action),
   ];
   const detail = { 200: missionDetailSchema, ...errorResponses(400, 401, 403, 404, 409, 422) };
+
+  app.get(
+    '/missions/board-stats',
+    {
+      preHandler: auth('mission', 'read'),
+      schema: {
+        tags,
+        querystring: missionListQuerySchema,
+        response: { 200: missionBoardStatsSchema, ...errorResponses(400, 401, 403) },
+      },
+    },
+    (r) => {
+      if (!r.auth) throw new Error('Session requise');
+      return service.boardStats(r.auth, r.query);
+    },
+  );
 
   app.get(
     '/mission-types',
