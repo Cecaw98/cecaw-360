@@ -15,5 +15,5 @@ export default async function globalSetup() {
     cwd: resolve(import.meta.dirname, '../..'),
     stdio: 'ignore',
   });
-  await runSeed({ url, profile: 'small', quiet: true });
+  await runSeed({ url, profile: 'small', quiet: true, anchor: 'today' });
 }

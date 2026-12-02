@@ -29,7 +29,7 @@ export async function setupTestApp(
   await assertDatabaseKind(TEST_URL, 'TEST');
   // Jeu de données neuf (base de test vidée puis regénérée) : pour les chiffres exacts.
   if (options.fresh) await resetTestDatabase(TEST_URL);
-  await runSeed({ url: TEST_URL, profile: 'small', quiet: true });
+  await runSeed({ url: TEST_URL, profile: 'small', quiet: true, anchor: 'today' });
   const prisma = createPrismaClient(TEST_URL);
   // Base _test uniquement (garde vérifiée ci-dessus) : chaîne d'audit repartant de zéro.
   // TRUNCATE ne déclenche pas les triggers de ligne append-only.

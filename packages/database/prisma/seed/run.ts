@@ -43,6 +43,8 @@ export async function runSeed(options: {
   url: string;
   profile: 'full' | 'small';
   quiet?: boolean;
+  /** 'today' ignore DEMO_ANCHOR_DATE (bases de test) ; 'env' par défaut (DEMO). */
+  anchor?: 'env' | 'today';
 }) {
   const prisma = createPrismaClient(options.url);
   const log = (msg: string) => {
@@ -51,7 +53,7 @@ export async function runSeed(options: {
   try {
     const profile = SEED_PROFILES[options.profile];
     const rng = new Rng(Number(process.env.SEED_RANDOM ?? 360));
-    const anchor = anchorDate();
+    const anchor = options.anchor === 'today' ? anchorDate(null) : anchorDate();
     const historyStart = addDays(anchor, -profile.historyDays);
     log(
       `Ancre ${anchor.toISOString().slice(0, 10)} — historique depuis ${historyStart.toISOString().slice(0, 10)} (profil ${options.profile}).`,

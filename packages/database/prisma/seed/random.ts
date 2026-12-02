@@ -51,9 +51,12 @@ export function pad(n: number, width: number): string {
   return String(n).padStart(width, '0');
 }
 
-/** Date d'ancrage (D-007) : DEMO_ANCHOR_DATE, sinon la date du jour, à minuit UTC. */
-export function anchorDate(): Date {
-  const raw = process.env.DEMO_ANCHOR_DATE?.trim();
+/**
+ * Date d'ancrage (D-007) : DEMO_ANCHOR_DATE, sinon la date du jour, à minuit UTC.
+ * `raw = null` ignore la variable : les bases de TEST sont toujours ancrées au jour réel, car
+ * les tests et les périodes par défaut de l'API se calculent depuis la date courante (D-040).
+ */
+export function anchorDate(raw: string | null = process.env.DEMO_ANCHOR_DATE?.trim() || null): Date {
   if (raw) {
     const d = new Date(`${raw}T00:00:00.000Z`);
     if (Number.isNaN(d.getTime()))
