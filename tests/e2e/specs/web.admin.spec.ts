@@ -17,7 +17,11 @@ test('création, connexion, désactivation et trace d’audit', async ({ page, b
   await loginAs(page, 'AIT-01');
   await page
     .getByRole('navigation', { name: 'Navigation principale' })
-    .getByRole('link', { name: 'Utilisateurs' })
+    .getByRole('link', { name: 'Administration', exact: true })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Administration', exact: true })
+    .getByRole('link', { name: 'Utilisateurs et habilitations' })
     .click();
   await page.getByRole('button', { name: 'Nouveau compte' }).click();
   await page.getByLabel('Matricule').fill(code);

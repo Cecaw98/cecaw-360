@@ -3,8 +3,8 @@
 import { type APIRequestContext, devices, expect, request, test } from '@playwright/test';
 
 const password = process.env.DEMO_PASSWORD!;
-const API = 'http://localhost:4000/api/v1';
-const MOBILE = 'http://localhost:3001';
+const API = process.env.CECAW_TEST_API_URL ?? 'http://localhost:4000/api/v1';
+const MOBILE = process.env.CECAW_TEST_MOBILE_URL ?? 'http://localhost:3001';
 const GEO = { latitude: 4.0483, longitude: 9.7043, accuracy: 12 };
 
 async function apiSession(code: string) {
@@ -152,9 +152,15 @@ test('Scénario 1 : un agent enregistre un prospect et son lieu avec sa position
   await page.getByLabel('Nom *', { exact: true }).fill('Ebogo');
   await page.getByLabel('Prénom *', { exact: true }).fill('Clarisse');
   await page.getByLabel('Nom commercial').fill(name);
-  await page.getByLabel('Activité').fill('Vente de tissus');
-  await page.getByLabel('Adresse ou repère *').fill('Marché Sandaga, allée 4');
-  await page.getByRole('button', { name: 'Enregistrer ma position actuelle' }).click();
+  await page.getByRole('textbox', { name: 'Activité', exact: true }).fill('Vente de tissus');
+  await page
+    .getByRole('group', { name: 'Lieu d’activité', exact: true })
+    .getByLabel('Adresse ou repère *')
+    .fill('Marché Sandaga, allée 4');
+  await page
+    .getByRole('group', { name: 'Lieu d’activité', exact: true })
+    .getByRole('button', { name: 'Enregistrer ma position actuelle' })
+    .click();
   await expect(page.getByText(/Position captée \(précision 12 m\)/)).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le prospect' }).click();
   await expect(page).toHaveURL(/\/sync$/);

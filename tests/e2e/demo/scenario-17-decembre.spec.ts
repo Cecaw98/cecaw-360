@@ -121,9 +121,15 @@ test('Scénario 1 — l’agent enregistre un prospect et son lieu (position pon
   await page.getByLabel('Nom *', { exact: true }).fill('Ebogo');
   await page.getByLabel('Prénom *', { exact: true }).fill('Clarisse');
   await page.getByLabel('Nom commercial').fill(demo.prospectName);
-  await page.getByLabel('Activité').fill('Vente de tissus');
-  await page.getByLabel('Adresse ou repère *').fill('Marché Sandaga, allée 4');
-  await page.getByRole('button', { name: 'Enregistrer ma position actuelle' }).click();
+  await page.getByRole('textbox', { name: 'Activité', exact: true }).fill('Vente de tissus');
+  await page
+    .getByRole('group', { name: 'Lieu d’activité', exact: true })
+    .getByLabel('Adresse ou repère *')
+    .fill('Marché Sandaga, allée 4');
+  await page
+    .getByRole('group', { name: 'Lieu d’activité', exact: true })
+    .getByRole('button', { name: 'Enregistrer ma position actuelle' })
+    .click();
   await expect(page.getByText(/Position captée \(précision 12 m\)/)).toBeVisible();
   await shot(page, '02-prospect-position');
   await page.getByRole('button', { name: 'Enregistrer le prospect' }).click();
