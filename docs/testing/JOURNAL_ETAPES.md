@@ -453,3 +453,15 @@ Vérifications : 5 tests API field-workspace réussis (modification et restaurat
 ADMIN_IT reçoit les habilitations de tous les profils, avec équivalents AGENCY pour les opérations OWN dans ses agences attribuées (84 permissions). Migration additive `20261205100000_admin_it_all_profiles` appliquée avec succès sur DEMO et TEST, sans réinitialisation DEMO. Les comptes IT sont inclus dans le filtre des profils exécutants de la vue de charge lorsqu’ils ont une agence de rattachement. Les contrôles d’affectation et d’intégrité métier restent inchangés.
 
 Vérifications : suite complète `pnpm test`, 307 tests réussis (81 shared, 23 database, 17 mobile, 186 API) ; typecheck et lint réussis. Le test API vérifie l’union des permissions, l’accès aux modules métier et le refus des clients/prêts après retrait d’une agence du périmètre IT. Les attentes historiques refusant les consultations IT ont été remplacées selon D-037. Deux parcours navigateur ciblés réussis : matrice IT modifiable avec droits essentiels conservés ; accès aux menus métier web, habilitations rapports/configurations et raccourcis terrain mobile avec formulaire prospect utilisable. Connexions web/mobile isolées dans la recette pour éviter la redirection d’une session déjà ouverte. Contrôle local DEMO réussi des menus et droits IT, sans création de données métier.
+
+## 02/12/2026 — D-039 lots A et D, correctif D-040
+
+Retours de recette du 02/12 ; plan validé (ordre A → D → C → E → F, lot B reporté).
+
+- **Lot A — habilitations** : la matrice de chaque profil présente les permissions du catalogue ; toute permission existante est attribuable, avec motif, révision et audit. Badge « Hors profil de référence ». Droits essentiels d’ADMIN_IT inchangés ; aucune permission GLOBAL sur une ressource d’agence dans le catalogue, les contrôles par agence restent donc la borne.
+- **Lot D — modèles d’import** : carte « Modèles de chargement » sur `/imports` : modèle CSV (BOM UTF-8, « ; ») et JSON par entité, générés depuis le contrat partagé, ligne d’exemple fictive en DEMO, dictionnaire des colonnes.
+- **D-040** : six échecs des tests de couverture (K06 = 73 au lieu de 75) dus à `DEMO_ANCHOR_DATE` hérité par le seed de TEST ; bases de test désormais ancrées au jour réel. Base DEMO conforme (`demo:check` : 75 / 48 / 45).
+
+**Résultats des tests** : 323 Vitest réussis (95 shared, 23 database, 17 mobile, 189 API) ; 12 Playwright réussis (`field-workspace.spec.ts`, `web.imports.spec.ts`) sur la configuration isolée 3100/3101/4100, sans arrêter la démonstration locale. Typecheck et lint réussis.
+
+**Restant** : lots C (tableau croisé des indicateurs), E (terminaux sur le terrain), F (paramétrage) ; lot B reporté.

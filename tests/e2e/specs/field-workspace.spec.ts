@@ -178,6 +178,12 @@ test('matrice des habilitations avec motif, sauvegarde et restauration', async (
   await page.goto(`${WEB}/admin/roles/AGENT_TERRAIN`);
   const box = page.getByRole('checkbox', { name: /location:create:AGENCY/ });
   await expect(box).toBeChecked();
+  // D-039 : tout le catalogue est présenté, y compris hors du profil de référence.
+  const outside = page.getByRole('checkbox', { name: /user:manage:AGENCY/ });
+  await expect(outside).toBeVisible();
+  await expect(outside).not.toBeChecked();
+  await expect(outside).toBeEnabled();
+  await expect(page.getByText('Hors profil de référence').first()).toBeVisible();
   await box.uncheck();
   await page
     .getByLabel('Motif de modification', { exact: true })
