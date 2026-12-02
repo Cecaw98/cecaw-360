@@ -140,3 +140,11 @@ La matrice des profils existants est réservée à role:manage, limitée au plaf
 D-036 : exception à l’interdiction de modifier un profil détenu pour ADMIN_IT, afin de rendre ses habilitations administrables. Les cinq droits essentiels de gestion de l’administration sont obligatoires et validés côté API, y compris lorsqu’une requête contourne l’interface. Plafond métier inchangé, motif, contrôle de révision et audit conservés.
 
 D-037 remplace expressément l’interdiction historique des opérations métier pour ADMIN_IT, à la demande de l’utilisateur pour la formation et l’assistance. Le profil reçoit l’union des habilitations et des équivalents AGENCY pour ses droits OWN ; ses agences attribuées restent la frontière d’accès. Aucun contournement des états métier, des rapports figés, de l’affectation des missions ou de la séparation auteur/contre-vérificateur. Les actions IT demeurent attribuées au compte IT dans l’audit.
+
+## Garanties et cautions déclarées sur le terrain — D-041
+
+- Saisie autorisée par `guarantee:create:AGENCY` ET lecture du crédit, dans l’agence du crédit ; un crédit d’une autre agence répond 404 sans révéler son existence. L’enregistrement de lieux exige en plus `location:create`.
+- Mobile : la déclaration (nom et téléphone de la caution compris) transite par la file chiffrée existante ; rien n’est stocké en clair dans IndexedDB, aucune donnée financière n’est mise en cache.
+- Journal d’audit : identifiants, type de garantie, nombre de lieux et horodatages ; jamais le nom ni le téléphone d’une caution.
+- Aucune écriture vers les systèmes bancaires ; les éléments déclarés portent `sourceSystem = CECAW360` et la mention « non rapprochée », sans fusion automatique avec les références importées.
+- GPS ponctuel, à la demande, proposé uniquement sur le terminal mobile ; un lieu relevé est « visité », jamais « vérifié » d’office.

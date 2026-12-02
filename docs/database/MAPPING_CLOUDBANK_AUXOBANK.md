@@ -91,6 +91,32 @@ toutes les agences à chaque date d'arrêté.
 | `jours_retard`       | oui         | jours de retard                                  | `daysPastDue`                       | à définir                                                  |
 | `classification`     | oui         | classe de risque (50 car.), reprise telle quelle | `classification`                    | à définir : CECAW 360 n'invente aucune règle de classement |
 
+### 4.4. Garanties (`GUARANTEE`) → table `GuaranteeReference` (D-041)
+
+Une ligne par garantie, rattachée à un crédit déjà importé de la même source. Mise à jour sur la clé
+(source, `identifiant_garantie`) ; jamais de suppression. Les garanties déclarées sur le terrain
+(source `CECAW360`) ne sont jamais fusionnées avec celles-ci, même si elles décrivent le même bien.
+Aucune valeur de garantie n'est importée : le modèle n'en prévoit pas (D-041).
+
+| Colonne CECAW 360                 | Obligatoire | Contenu                                      | Champ CECAW 360     | Origine dans le système source |
+| --------------------------------- | ----------- | -------------------------------------------- | ------------------- | ------------------------------ |
+| `identifiant_garantie`            | oui         | identifiant source de la garantie (64 car.)  | `sourceGuaranteeId` | à définir                      |
+| `identifiant_credit`              | oui         | identifiant source du crédit garanti         | `loanId`            | à définir                      |
+| `type_garantie`                   | oui         | libellé du type (50 car.), repris tel quel   | `guaranteeType`     | à définir                      |
+| `description`                     | non         | description du bien (500 car.)               | `description`       | à définir                      |
+| `adresse`                         | non         | adresse du bien (300 car.)                   | `addressText`       | à définir                      |
+| `identifiant_client_proprietaire` | non         | client propriétaire du bien, s'il est client | `ownerClientId`     | à définir                      |
+
+### 4.5. Cautions (`GUARANTOR`) → table `GuarantorReference` (D-041)
+
+| Colonne CECAW 360     | Obligatoire | Contenu                                      | Champ CECAW 360     | Origine dans le système source |
+| --------------------- | ----------- | -------------------------------------------- | ------------------- | ------------------------------ |
+| `identifiant_caution` | oui         | identifiant source de la caution (64 car.)   | `sourceGuarantorId` | à définir                      |
+| `identifiant_credit`  | oui         | identifiant source du crédit cautionné       | `loanId`            | à définir                      |
+| `nom`                 | oui         | nom de la caution (200 car.)                 | `name`              | à définir                      |
+| `telephone`           | non         | téléphone (30 car.)                          | `phone`             | à définir                      |
+| `description`         | non         | lien avec l'emprunteur, précision (500 car.) | `description`       | à définir                      |
+
 ## 5. Codes de rejet
 
 | Code                  | Motif                                                                                        |
@@ -106,6 +132,8 @@ toutes les agences à chaque date d'arrêté.
 | `UNKNOWN_LOAN`        | crédit inconnu pour cette source                                                             |
 | `SNAPSHOT_ROW_EXISTS` | crédit déjà présent dans le snapshot de cette date                                           |
 | `STALE_DATA`          | données en base plus récentes que la date d'arrêté                                           |
+| `LOAN_CHANGED`        | garantie ou caution déjà rattachée à un autre crédit (D-041)                                 |
+| `UNKNOWN_OWNER`       | client propriétaire d'une garantie inconnu pour cette source (D-041)                         |
 
 Refus du fichier entier (422) : `EMPTY_FILE`, `INVALID_HEADER`, `INVALID_JSON`, `TOO_MANY_ROWS`,
 `FILE_TOO_LARGE`, `NOT_FICTITIOUS`, `FUTURE_SNAPSHOT`.

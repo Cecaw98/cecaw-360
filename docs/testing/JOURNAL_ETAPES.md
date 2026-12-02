@@ -473,3 +473,16 @@ Retours de recette du 02/12 ; plan validé (ordre A → D → C → E → F, lot
 - Vérification visuelle (captures Playwright 1440 px) : correction d’une première version où les mentions longues élargissaient les colonnes et où masquer une colonne relançait le calcul.
 
 **Résultats des tests** : 338 Vitest réussis (103 shared, 23 database, 17 mobile, 195 API) en 183 s ; Playwright `web.kpi-pivot.spec.ts` réussi sur la configuration isolée. Typecheck et lint réussis.
+
+## 02/12/2026 — D-041 lot G : garanties et cautions déclarées et importées
+
+- Fiche crédit (web et mobile) : boutons « + » sur Garanties et Cautions selon `guarantee:create:AGENCY` (agent terrain, superviseur, chef d’agence, administrateur IT). Formulaire partagé `ui/guarantee-form.tsx` validé par les schémas de l’API.
+- Mobile : file chiffrée (`GUARANTEE_CREATE`, `GUARANTOR_CREATE`), GPS ponctuel à la demande, suivi sur l’écran Synchro ; aucune confirmation avant la réponse du serveur. Web : saisie au bureau sans GPS.
+- Les éléments déclarés portent `sourceSystem = CECAW360`, une référence lisible `CECAW-GA|CA-AAAA-000001`, trois horodatages, l’auteur et la mention « Déclarée sur le terrain, non rapprochée du système bancaire » ; jamais fusionnés avec les références importées.
+- Import : entités `GUARANTEE` et `GUARANTOR` rattachées à un crédit déjà importé, mise à jour sur la clé source, rejets `UNKNOWN_LOAN`, `LOAN_CHANGED`, `UNKNOWN_OWNER`, `STALE_DATA` ; modèles de chargement générés automatiquement.
+- Migrations additives `20261206100000_field_guarantees` et `20261206110000_field_guarantee_references` appliquées aux bases TEST et DEMO (aucune suppression ni réinitialisation) ; `demo:check` inchangé.
+- Vérification visuelle : la première référence générée (UUID) était illisible pour un agent, remplacée par une numérotation séquentielle.
+
+**Résultats des tests** : 353 Vitest réussis (111 shared, 23 database, 19 mobile, 200 API) ; Playwright `field-workspace.spec.ts` 11/11 sur la configuration isolée, dont la caution saisie hors connexion puis confirmée au retour du réseau. Typecheck et lint réussis.
+
+**Restant** : lots E (terminaux sur le terrain) et F (paramétrage) ; lot B reporté.
