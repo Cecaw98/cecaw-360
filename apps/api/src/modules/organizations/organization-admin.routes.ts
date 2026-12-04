@@ -2,7 +2,8 @@ import { agencyCreateSchema } from '@cecaw/shared';
 import { z } from 'zod';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
-import { AppError, forbidden, notFound } from '../../lib/errors.js';
+import { formatAgencyCode } from '@cecaw/shared';
+import { forbidden, notFound } from '../../lib/errors.js';
 import { errorResponses } from '../../lib/openapi.js';
 import { agencySchema } from './organizations.schemas.js';
 import { IdempotencyService, idempotencyKeyOf } from '../idempotency/idempotency.service.js';
@@ -57,14 +58,15 @@ export const organizationAdminRoutes: FastifyPluginAsyncZod = async (app) => {
           payload: body,
         },
         async (tx) => {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'agency:' + body.code}))`;
-          if (await tx.agency.findUnique({ where: { code: body.code } }))
-            throw new AppError('CONFLICT', 'Ce code agence existe déjà.');
           if (!(await tx.region.findFirst({ where: { id: body.regionId, active: true } })))
             throw notFound('Région active introuvable.');
+          const sequence = await tx.$queryRaw<{ n: bigint }[]>`
+            SELECT nextval('agency_code_seq') AS n
+          `;
+          const code = formatAgencyCode(sequence[0]!.n);
           const agency = await tx.agency.create({
             data: {
-              code: body.code,
+              code,
               name: body.name,
               regionId: body.regionId,
               city: body.city || null,

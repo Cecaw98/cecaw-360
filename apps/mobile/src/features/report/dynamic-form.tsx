@@ -26,7 +26,7 @@ function Field({
   const id = `f-${field.code}`;
   const common = {
     id,
-    disabled,
+    disabled: disabled || field.readOnly,
     'aria-invalid': !!error,
     'aria-describedby': error ? `${id}-err` : undefined,
   };
@@ -36,6 +36,7 @@ function Field({
       control = (
         <textarea
           {...common}
+          readOnly={field.readOnly}
           className={`${input} min-h-24 py-2`}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
@@ -46,6 +47,7 @@ function Field({
       control = (
         <select
           {...common}
+          disabled={disabled || field.readOnly}
           className={`${input} h-12`}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value || null)}
@@ -71,7 +73,7 @@ function Field({
               type="button"
               role="radio"
               aria-checked={value === v}
-              disabled={disabled}
+              disabled={disabled || field.readOnly}
               onClick={() => onChange(v as boolean)}
               className={`h-12 rounded-md border font-semibold ${value === v ? 'border-cecaw-blue-900 bg-cecaw-blue-900 text-white' : 'border-cecaw-gray-300 bg-white'}`}
             >
@@ -87,6 +89,7 @@ function Field({
           {...common}
           type="number"
           inputMode="numeric"
+          readOnly={field.readOnly}
           className={`${input} h-12`}
           value={value === null || value === undefined ? '' : String(value)}
           onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
@@ -97,6 +100,7 @@ function Field({
       control = (
         <input
           {...common}
+          readOnly={field.readOnly}
           inputMode="decimal"
           className={`${input} h-12`}
           value={(value as string) ?? ''}

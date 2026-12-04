@@ -41,6 +41,14 @@ test('la Direction consulte les tableaux de bord consolidés', async ({ page }) 
   await tiles.getByRole('link', { name: /Missions en retard/ }).click();
   await expect(page).toHaveURL(/\/missions\?late=true/);
 
+  await page.goto('/dashboard');
+  await page
+    .getByLabel('Chiffres clés')
+    .getByRole('link', { name: /Contre-visites à réaliser/ })
+    .click();
+  await expect(page).toHaveURL(/\/verifications\?status=DRAFT/);
+  await expect(page.getByRole('combobox', { name: 'Avancement' })).toHaveValue('DRAFT');
+
   await page.goto('/dashboard/recovery');
   await expect(page.getByRole('heading', { name: 'Tableau de bord Recouvrement' })).toBeVisible();
   await expect(page.getByLabel(/^K06 — /)).toContainText(`${k06.value.toLocaleString('fr-FR')} %`);

@@ -65,6 +65,31 @@ export const dashboardsRoutes: FastifyPluginAsyncZod<{
   const auth = [app.authenticate, requirePermission('dashboard', 'read')];
   const tags = ['Tableaux de bord'];
   app.get(
+    '/dashboard/supervision-objectives',
+    {
+      preHandler: auth,
+      schema: {
+        tags,
+        summary:
+          'Repères provisoires des sorties de supervision Épargne mobile, par superviseur et dans le périmètre autorisé',
+        querystring: z.object({ month: z.string().regex(/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/) }),
+        response: {
+          200: z.array(
+            z.object({
+              id: z.uuid(),
+              name: z.string(),
+              monthly: z.number(),
+              annual: z.number(),
+              scheduledDays: z.number(),
+            }),
+          ),
+          ...errorResponses(400, 401, 403),
+        },
+      },
+    },
+    (request) => dashboards.supervisionObjectives(userOf(request), request.query.month),
+  );
+  app.get(
     '/dashboard/overview',
     {
       preHandler: auth,

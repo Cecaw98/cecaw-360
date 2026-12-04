@@ -14,6 +14,7 @@ import {
   missionPostponeSchema,
   missionRescheduleSchema,
   missionSummarySchema,
+  supervisionStopRecordSchema,
   missionUpdateSchema,
   uuidParamSchema,
 } from '@cecaw/shared';
@@ -80,6 +81,38 @@ export const missionsRoutes: FastifyPluginAsyncZod<{
     app.authenticate,
     requirePermission(resource, action),
   ];
+  app.get(
+    '/missions/collector-portfolio',
+    {
+      preHandler: auth('mission', 'create'),
+      schema: {
+        querystring: z.object({
+          agencyId: z.uuid(),
+          collectorCode: z.string().max(64).optional(),
+          q: z.string().max(200).optional(),
+        }),
+      },
+    },
+    (r) => service.portfolio(r.auth!, r.query.agencyId, r.query.collectorCode, r.query.q),
+  );
+  app.post(
+    '/missions/:id/supervision-stops/:clientId',
+    {
+      preHandler: [app.authenticate, requirePermission('report', 'create')],
+      schema: {
+        tags,
+        summary: 'Enregistrer un résultat de passage client dans une mission Épargne mobile',
+        description: `En-tête ${IDEMPOTENCY_HEADER} obligatoire. Les résultats « Client contrôlé » et « Client absent » sont horodatés au terminal et à la réception serveur.`,
+        params: z.object({ id: z.uuid(), clientId: z.uuid() }),
+        body: supervisionStopRecordSchema,
+        response: {
+          200: z.object({ ok: z.literal(true) }),
+          ...errorResponses(400, 401, 403, 404, 409, 422),
+        },
+      },
+    },
+    c.recordStop,
+  );
   const detail = { 200: missionDetailSchema, ...errorResponses(400, 401, 403, 404, 409, 422) };
 
   app.get(

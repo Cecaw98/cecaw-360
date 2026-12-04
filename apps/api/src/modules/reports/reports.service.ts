@@ -11,6 +11,9 @@ import {
   buildReportSnapshot,
   type ReportDetail,
   type ReportSubmitInput,
+  isSupervisionStopOutcome,
+  summarizeSupervisionCoverage,
+  supervisionFormVersionForTargetCount,
   evaluateCoherence,
   grantedScope,
   payloadSchema,
@@ -156,14 +159,25 @@ export class ReportsService {
       });
     }
     const formCode = MISSION_TYPES.find((t) => t.code === mission.missionType.code)?.formCode;
-    const template = mission.missionType.formTemplateId
+    let template = mission.missionType.formTemplateId
       ? await tx.formTemplate.findUnique({ where: { id: mission.missionType.formTemplateId } })
       : await tx.formTemplate.findFirst({
           where: { code: formCode, active: true },
           orderBy: { version: 'desc' },
         });
+    if (mission.missionType.code === 'MOBILE_SAVINGS_SUPERVISION') {
+      const targetCount = await tx.supervisionStop.count({ where: { missionId: mission.id } });
+      template = await tx.formTemplate.findUnique({
+        where: {
+          code_version: {
+            code: 'FORM_MOBILE_SAVINGS_CONTROL',
+            version: supervisionFormVersionForTargetCount(targetCount),
+          },
+        },
+      });
+    }
     if (!template)
-      throw new AppError('BUSINESS_RULE', 'Aucun formulaire actif pour ce type de mission.');
+      throw new AppError('BUSINESS_RULE', 'Aucune version de formulaire disponible pour ce type de mission.');
     const def = await this.formOf(tx, {
       missionId: mission.id,
       formCode: template.code,
@@ -279,6 +293,28 @@ export class ReportsService {
     const parsed = payloadSchema(def, 'submit').safeParse(input.payload);
     if (!parsed.success) throw validationError(def, parsed.error);
     const payload = parsed.data as FormPayload;
+    if (
+      r.mission.missionType.code === 'MOBILE_SAVINGS_SUPERVISION' &&
+      r.formTemplate.code === 'FORM_MOBILE_SAVINGS_CONTROL' &&
+      r.formVersion >= 3
+    ) {
+      const stops = await tx.supervisionStop.findMany({
+        where: { missionId: r.missionId },
+        select: { outcome: true },
+      });
+      const outcomes = stops.map((stop) => {
+        if (!isSupervisionStopOutcome(stop.outcome))
+          throw new AppError('INTERNAL_ERROR', 'Résultat de passage Épargne mobile invalide en base.');
+        return stop.outcome;
+      });
+      const counts = summarizeSupervisionCoverage(outcomes);
+      if (Object.entries(counts).some(([field, count]) => payload[field] !== count)) {
+        throw new AppError(
+          'BUSINESS_RULE',
+          'Les effectifs du rapport ne correspondent pas aux résultats de la grille des passages.',
+        );
+      }
+    }
 
     const recordedAtDevice = new Date(input.recordedAtDevice);
     const coherence = evaluateCoherence({

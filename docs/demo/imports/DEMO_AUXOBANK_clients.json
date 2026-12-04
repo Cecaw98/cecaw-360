@@ -7,7 +7,19 @@
       "nom": "NANA Josiane",
       "type_client": "PARTICULIER",
       "telephone": "+237 000 200 001",
-      "statut": "ACTIF"
+      "statut": "ACTIF",
+      "code_collecteur": "AX-COL-01",
+      "nom_collecteur": "Collectrice de démonstration"
+    },
+    {
+      "identifiant_client": "AX-IMP-000002",
+      "code_agence": "AG-04",
+      "nom": "Client de démonstration B",
+      "type_client": "PARTICULIER",
+      "telephone": "",
+      "statut": "ACTIF",
+      "code_collecteur": "AX-COL-01",
+      "nom_collecteur": "Collectrice de démonstration"
     }
   ]
 }

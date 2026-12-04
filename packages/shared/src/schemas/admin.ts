@@ -47,11 +47,6 @@ const checkScope = (
 
 export const userCreateSchema = z
   .object({
-    employeeCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9-]{3,20}$/, 'Matricule : 3 à 20 lettres, chiffres ou tirets.'),
     firstName: z.string().trim().min(1, 'Prénom obligatoire.').max(100),
     lastName: z.string().trim().min(1, 'Nom obligatoire.').max(100),
     email: z.email('Adresse e-mail invalide.').trim().toLowerCase().max(200),
@@ -59,6 +54,7 @@ export const userCreateSchema = z
     roles,
     ...scope,
   })
+  .strict()
   .superRefine(checkScope);
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
 

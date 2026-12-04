@@ -12,6 +12,8 @@ import {
   type MissionSummary,
   type MissionTransitionAction,
   type MissionUpdateInput,
+  isSupervisionStopOutcome,
+  type SupervisionStopRecordInput,
   allowedMissionActions,
   calendarCategory,
   checkMissionTransition,
@@ -20,7 +22,7 @@ import {
   grantedScope,
   isMissionLate,
 } from '@cecaw/shared';
-import { AppError, forbidden } from '../../lib/errors.js';
+import { AppError, forbidden, notFound } from '../../lib/errors.js';
 import { thresholdValue } from '../../lib/thresholds.js';
 import { accessibleAgencyIds } from '../../policies/agency-scope.js';
 import type { AuthUser } from '../../types.js';
@@ -63,6 +65,10 @@ const LATE_STATUSES: DbMissionStatus[] = [
 const NOT_DIRECT_ACTIONS: readonly MissionTransitionAction[] = ['submit_report', 'close', 'plan'];
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const supervisionOutcome = (value: string | null): 'CHECKED' | 'ABSENT' | null => {
+  if (isSupervisionStopOutcome(value)) return value;
+  throw new AppError('INTERNAL_ERROR', 'Résultat de passage Épargne mobile invalide en base.');
+};
 const fullName = (u?: { firstName: string; lastName: string; employeeCode: string }) =>
   u ? `${u.firstName} ${u.lastName} (${u.employeeCode})` : 'Utilisateur inconnu';
 
@@ -156,6 +162,111 @@ export class MissionsService {
       pageSize: query.pageSize,
       total,
     };
+  }
+
+  async portfolio(user: AuthUser, agencyId: string, collectorCode?: string, q?: string) {
+    const scope = grantedScope(user.permissions, 'client', 'read');
+    if (!scope || !accessibleAgencyIds(user, scope).includes(agencyId)) throw forbidden();
+    const where = {
+      agencyId,
+      sourceSystem: 'AUXOBANK' as const,
+      ...(scope === 'OWN' ? { assignedAgentId: user.id } : {}),
+    };
+    if (!collectorCode) {
+      const rows = await this.prisma.clientReference.findMany({
+        where: { ...where, collectorCode: { not: null } },
+        distinct: ['collectorCode'],
+        orderBy: [{ collectorCode: 'asc' }, { sourceSnapshotAt: 'desc' }],
+        select: { collectorCode: true, collectorName: true },
+      });
+      return rows.map((r) => ({
+        id: r.collectorCode!,
+        label: r.collectorName ?? r.collectorCode!,
+        detail: r.collectorCode!,
+      }));
+    }
+    const rows = await this.prisma.clientReference.findMany({
+      where: {
+        ...where,
+        collectorCode,
+        ...(q
+          ? {
+              OR: [
+                { displayName: { contains: q, mode: 'insensitive' as const } },
+                { sourceClientId: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ displayName: 'asc' }, { id: 'asc' }],
+      take: 100,
+      select: { id: true, displayName: true, sourceClientId: true },
+    });
+    return rows.map((r) => ({ id: r.id, label: r.displayName, detail: r.sourceClientId }));
+  }
+
+  async recordStop(
+    tx: Tx,
+    user: AuthUser,
+    missionId: string,
+    clientId: string,
+    input: SupervisionStopRecordInput,
+    meta: Meta & { receivedAt: Date },
+  ) {
+    await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Mission" WHERE id=${missionId}::uuid FOR UPDATE`;
+    const mission = await tx.mission.findUnique({
+      where: { id: missionId },
+      include: { missionType: true },
+    });
+    assertExecutionAccess(user, mission);
+    if (mission!.status !== 'IN_PROGRESS')
+      throw new AppError('CONFLICT', 'La mission doit être en cours pour enregistrer un passage.');
+    if (mission!.missionType.code !== 'MOBILE_SAVINGS_SUPERVISION')
+      throw new AppError('BUSINESS_RULE', 'Cette mission ne comporte pas de grille Épargne mobile.');
+
+    const stop = await tx.supervisionStop.findUnique({
+      where: { missionId_clientId: { missionId, clientId } },
+      include: { client: { select: { agencyId: true } } },
+    });
+    if (!stop || stop.client.agencyId !== mission!.agencyId)
+      throw notFound('Client ciblé introuvable dans cette mission ou hors de votre périmètre.');
+    if (stop.outcome !== null) {
+      if (stop.outcome !== input.outcome)
+        throw new AppError('CONFLICT', 'Un résultat différent est déjà enregistré pour ce client.');
+      return { ok: true as const };
+    }
+
+    const recordedAtDevice = new Date(input.recordedAtDevice);
+    const syncedAtServer = new Date();
+    const changed = await tx.supervisionStop.updateMany({
+      where: { missionId, clientId, outcome: null },
+      data: {
+        outcome: input.outcome,
+        visitedAt: recordedAtDevice,
+        recordedAtDevice,
+        receivedAtServer: meta.receivedAt,
+        syncedAtServer,
+        offlineFlag: input.offline,
+      },
+    });
+    if (changed.count !== 1)
+      throw new AppError('CONFLICT', 'Le résultat de ce passage vient d’être modifié.');
+    await this.audit.appendWithin(tx, {
+      actorId: user.id,
+      action: 'SUPERVISION_STOP_RECORDED',
+      entityType: 'SupervisionStop',
+      entityId: `${missionId}:${clientId}`,
+      agencyId: mission!.agencyId,
+      after: {
+        outcome: input.outcome,
+        recordedAtDevice: input.recordedAtDevice,
+        offlineFlag: input.offline,
+        deviceTimestampInFuture: recordedAtDevice > meta.receivedAt,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return { ok: true as const };
   }
 
   async get(user: AuthUser, id: string): Promise<MissionDetail> {
@@ -359,6 +470,38 @@ export class MissionsService {
     if (!definition?.targetTypes.includes(input.targetType))
       throw new AppError('BUSINESS_RULE', 'Ce type de cible ne correspond pas au type de mission.');
 
+    let stops: { clientId: string; collectorCode: string; collectorName: string }[] = [];
+    if (
+      type.code === 'MOBILE_SAVINGS_SUPERVISION' &&
+      (!input.spontaneous || input.clientIds || input.collectorCode)
+    ) {
+      if (!input.collectorCode || !input.clientIds?.includes(input.targetId))
+        throw new AppError('BUSINESS_RULE', 'Sélectionnez le collecteur et ses clients.');
+      const clientScope = grantedScope(user.permissions, 'client', 'read');
+      if (!clientScope || !accessibleAgencyIds(user, clientScope).includes(input.agencyId))
+        throw forbidden();
+      const clients = await tx.clientReference.findMany({
+        where: {
+          agencyId: input.agencyId,
+          sourceSystem: 'AUXOBANK',
+          collectorCode: input.collectorCode,
+          id: { in: input.clientIds },
+          ...(clientScope === 'OWN' ? { assignedAgentId: user.id } : {}),
+        },
+        select: { id: true, collectorName: true },
+      });
+      if (clients.length !== input.clientIds.length)
+        throw new AppError(
+          'BUSINESS_RULE',
+          'La sélection contient un doublon ou un client hors portefeuille.',
+        );
+      stops = clients.map((c) => ({
+        clientId: c.id,
+        collectorCode: input.collectorCode!,
+        collectorName: c.collectorName ?? input.collectorCode!,
+      }));
+    } else if (input.collectorCode || input.clientIds)
+      throw new AppError('BUSINESS_RULE', 'Portefeuille réservé aux missions Épargne mobile.');
     await this.assertTargetInAgency(tx, input.targetType, input.targetId, input.agencyId);
     if (input.zoneId) {
       const zone = await tx.zone.findUnique({ where: { id: input.zoneId } });
@@ -402,6 +545,7 @@ export class MissionsService {
       data: {
         reference,
         missionTypeId: type.id,
+        supervisionStops: { create: stops },
         title: input.title,
         description: input.description ?? null,
         agencyId: input.agencyId,
@@ -995,6 +1139,22 @@ export class MissionsService {
         : [];
     return {
       ...summary!,
+      supervisionStops:
+        row.missionType.code === 'MOBILE_SAVINGS_SUPERVISION'
+          ? (
+              await db.supervisionStop.findMany({
+                where: { missionId: row.id },
+                include: { client: { select: { displayName: true } } },
+                orderBy: { client: { displayName: 'asc' } },
+              })
+            ).map((s) => ({
+              clientId: s.clientId,
+              name: s.client.displayName,
+              collectorName: s.collectorName,
+              outcome: supervisionOutcome(s.outcome),
+              visitedAt: iso(s.visitedAt),
+            }))
+          : undefined,
       description: row.description,
       zone: row.zone,
       spontaneousReason: row.spontaneousReason,

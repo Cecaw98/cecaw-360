@@ -1,11 +1,17 @@
 // Contrôleur missions : traduction HTTP <-> service, sans règle métier.
-import type { MissionCreateInput, MissionListQuery, MissionUpdateInput } from '@cecaw/shared';
+import type {
+  MissionCreateInput,
+  MissionListQuery,
+  MissionUpdateInput,
+  SupervisionStopRecordInput,
+} from '@cecaw/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { unauthenticated } from '../../lib/errors.js';
 import { type IdempotencyService, idempotencyKeyOf } from '../idempotency/idempotency.service.js';
 import type { Meta, MissionsService } from './missions.service.js';
 
 type IdParams = { Params: { id: string } };
+type StopParams = { Params: { id: string; clientId: string } };
 
 function userOf(request: FastifyRequest) {
   if (!request.auth) throw unauthenticated();
@@ -69,6 +75,37 @@ export class MissionsController {
       async (tx) => ({
         status: 201,
         body: await this.service.create(tx, user, request.body, metaOf(request)),
+      }),
+    );
+    if (result.replayed) reply.header('idempotent-replayed', 'true');
+    return reply.code(result.status).send(result.body);
+  };
+
+  recordStop = async (
+    request: FastifyRequest<StopParams & { Body: SupervisionStopRecordInput }>,
+    reply: FastifyReply,
+  ) => {
+    const user = userOf(request);
+    const receivedAt = new Date();
+    const route = `/missions/${request.params.id}/supervision-stops/${request.params.clientId}`;
+    const result = await this.idempotency.execute(
+      {
+        userId: user.id,
+        key: idempotencyKeyOf(request),
+        method: 'POST',
+        route,
+        payload: request.body,
+      },
+      async (tx) => ({
+        status: 200,
+        body: await this.service.recordStop(
+          tx,
+          user,
+          request.params.id,
+          request.params.clientId,
+          request.body,
+          { ...metaOf(request), receivedAt },
+        ),
       }),
     );
     if (result.replayed) reply.header('idempotent-replayed', 'true');

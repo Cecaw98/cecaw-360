@@ -173,6 +173,27 @@ export async function seedClients(
       );
     }
   }
+  for (const agency of AGENCIES) {
+    const collectorCode = `AX-DEMO-COL-${agency.code}`;
+    const agentId = agents.get(agency.code)![0]!;
+    for (let i = 1; i <= 4; i++) {
+      clients.push({
+        id: seedId('client', `mobile-savings:${agency.code}:${i}`),
+        sourceSystem: 'AUXOBANK',
+        sourceClientId: `AX-DEMO-PORT-${agency.code}-${pad(i, 3)}`,
+        agencyId: seedId('agency', agency.code),
+        displayName: `Client fictif Épargne ${agency.code} ${pad(i, 3)}`,
+        clientType: 'PARTICULIER',
+        phone: null,
+        status: 'ACTIF',
+        assignedAgentId: agentId,
+        sourceSnapshotAt: snapshotDate,
+        importBatchId: batches.AUXOBANK,
+        collectorCode,
+        collectorName: `Collecteur fictif ${agency.code}`,
+      } as const);
+    }
+  }
   await prisma.clientReference.createMany({ data: clients, skipDuplicates: true });
 
   const statuses = ['NEW', 'CONTACTED', 'HOT', 'WARM', 'COLD', 'CONVERTED', 'CLOSED'] as const;

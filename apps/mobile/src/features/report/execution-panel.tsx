@@ -8,6 +8,8 @@ import {
   type ReportDetail,
   formatDateTimeDouala,
   payloadSchema,
+  summarizeSupervisionCoverage,
+  supervisionFormVersionForTargetCount,
 } from '@cecaw/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -18,19 +20,22 @@ import {
   endVisit,
   formFor,
   queueDraftSave,
+  readSupervisionOutcomes,
   readDraft,
+  recordSupervisionStop,
   resumeVisit,
   saveDraftLocally,
   startVisit,
   submitReport,
 } from '@/offline/execution';
-import { useLocalVisit, useOutbox } from '@/offline/hooks';
+import { useLocalVisit, useOutboxState } from '@/offline/hooks';
 import { requestSync, syncEngine } from '@/offline/runtime';
 import { api } from '@/services/api';
 import { type CaptureResult, browserDevice, compressPhoto } from '@/services/device';
 import { DynamicForm } from './dynamic-form';
 
 const STEP_LABELS: Partial<Record<OutboxOperation['type'], string>> = {
+  SUPERVISION_STOP: 'Passage chez un client',
   MISSION_START: 'Démarrage de la visite',
   REPORT_CREATE: 'Ouverture du rapport',
   REPORT_SAVE: 'Sauvegarde du brouillon',
@@ -49,7 +54,8 @@ function describeCapture(c: CaptureResult) {
 
 export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
   const visit = useLocalVisit(mission.id);
-  const ops = useOutbox(mission.id);
+  const opsState = useOutboxState(mission.id);
+  const ops = opsState ?? [];
   const queryClient = useQueryClient();
   const syncedCount = ops.filter((o) => o.status === 'SYNCED').length;
   // Chaque confirmation du serveur rafraîchit la fiche (statut réel de la mission).
@@ -64,20 +70,53 @@ export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
   const [error, setError] = useState<string | null>(null);
   const [payload, setPayload] = useState<FormPayload | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loadedOutcomes, setLoadedOutcomes] = useState<{
+    operations: OutboxOperation[];
+    outcomes: Record<string, 'CHECKED' | 'ABSENT'>;
+  } | null>(null);
+  const localOutcomes =
+    loadedOutcomes && loadedOutcomes.operations === opsState ? loadedOutcomes.outcomes : {};
+  const localOutcomesReady = !!opsState && loadedOutcomes?.operations === opsState;
   const saveTimer = useRef<number | undefined>(undefined);
   const controlledForm = mission.counterVerification?.controlledForm ?? null;
-  const definition = formFor(mission.missionType.code, controlledForm);
+  const isMobileSavingsMission = mission.missionType.code === 'MOBILE_SAVINGS_SUPERVISION';
+  const selectedFormVersion = isMobileSavingsMission
+    ? supervisionFormVersionForTargetCount(mission.supervisionStops?.length ?? 0)
+    : undefined;
+  const definition = formFor(
+    mission.missionType.code,
+    controlledForm,
+    visit?.formVersion ?? selectedFormVersion,
+  );
   const ref = {
     id: mission.id,
     reference: mission.reference,
     missionTypeCode: mission.missionType.code,
     controlledForm,
+    formVersion: selectedFormVersion,
   };
 
   // Brouillon local déchiffré au chargement.
   useEffect(() => {
     if (visit && payload === null) void readDraft(visit).then(setPayload);
   }, [visit, payload]);
+
+  useEffect(() => {
+    if (!opsState) return;
+    let active = true;
+    void readSupervisionOutcomes(opsState)
+      .then((outcomes) => {
+        if (active) {
+          setLoadedOutcomes({ operations: opsState, outcomes });
+        }
+      })
+      .catch(() => {
+        if (active) setError('Impossible de lire les résultats locaux des passages.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [opsState]);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -163,7 +202,22 @@ export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
   const submitOp = opOf(visit.submitOpId);
   const submitted = !!visit.submitOpId;
   const ended = !!visit.checkOutOpId;
-  const value = payload ?? {};
+  const isDerivedCoverage = isMobileSavingsMission && definition.version >= 3;
+  const stops = mission.supervisionStops ?? [];
+  const stopOutcomes = new Map(
+    stops.map((stop) => [
+      stop.clientId,
+      stop.outcome ?? localOutcomes[stop.clientId] ?? null,
+    ]),
+  );
+  const resultOf = (clientId: string) => stopOutcomes.get(clientId) ?? null;
+  const coverageCounts = summarizeSupervisionCoverage(
+    stops.map((stop) => resultOf(stop.clientId)),
+  );
+  const value = {
+    ...(payload ?? {}),
+    ...(isDerivedCoverage ? coverageCounts : {}),
+  };
 
   const onChange = (next: FormPayload) => {
     setPayload(next);
@@ -208,6 +262,50 @@ export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
         {notice && <p className="text-cecaw-gray-700 mt-2 text-xs">{notice}</p>}
       </div>
 
+      {!!mission.supervisionStops?.length && (
+        <fieldset disabled={!!busy || !!visit.endedAtDevice} className="space-y-2">
+          <legend>Passages chez les clients · {mission.supervisionStops[0]?.collectorName}</legend>
+          {mission.supervisionStops.map((s) => {
+            const op = ops.find(
+              (o) => o.type === 'SUPERVISION_STOP' && o.path.endsWith('/' + s.clientId),
+            );
+            const outcome = s.outcome ?? localOutcomes[s.clientId];
+            return (
+              <div key={s.clientId} className="rounded border bg-white p-2">
+                <strong>{s.name}</strong>
+                {outcome ? (
+                  <p>
+                    {outcome === 'ABSENT' ? 'Absent lors du passage' : 'Contrôlé'}
+                    {!s.outcome && op && <> · <SyncBadge state={op.status} /></>}
+                  </p>
+                ) : (
+                  <>
+                    <p>Non visité</p>
+                    {!visit.endedAtDevice && (
+                      <div className="flex gap-2">
+                        {(['CHECKED', 'ABSENT'] as const).map((result) => (
+                          <button
+                            key={result}
+                            type="button"
+                            className={btn}
+                            onClick={() =>
+                              void run('passage', () =>
+                                recordSupervisionStop(visit, s.clientId, result),
+                              )
+                            }
+                          >
+                            {result === 'CHECKED' ? 'Client contrôlé' : 'Client absent'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+      )}
       {submitted ? (
         <div role="status" className="border-cecaw-gray-300 rounded-lg border bg-white p-4 text-sm">
           {submitOp?.status === 'SYNCED' ? (
@@ -291,7 +389,7 @@ export function ExecutionPanel({ mission }: { mission: MissionDetail }) {
               <button
                 type="button"
                 className={`${btn} bg-cecaw-blue-900 text-white`}
-                disabled={busy !== null}
+                disabled={busy !== null || (isDerivedCoverage && !localOutcomesReady)}
                 onClick={() => {
                   if (!validateForSubmit()) return;
                   if (

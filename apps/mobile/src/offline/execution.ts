@@ -20,7 +20,7 @@ import {
 } from '@cecaw/shared';
 import { type CaptureResult, deviceId } from '@/services/device';
 import { open, seal } from './crypto';
-import { type LocalVisit, db, keyProvider } from './db';
+import { type LocalVisit, type OutboxOperation, db, keyProvider } from './db';
 import { enqueue, enqueueDraftSave } from './outbox';
 import { requestSync } from './runtime';
 
@@ -31,9 +31,13 @@ const offline = () => typeof navigator !== 'undefined' && !navigator.onLine;
  * Formulaire de la mission. Pour une contre-vérification, il est composé avec la version figée
  * du formulaire contrôlé (mêmes codes de champs, D-024) ; sans elle, aucun formulaire.
  */
-export function formFor(missionTypeCode: string, controlled?: FormRef | null) {
+export function formFor(missionTypeCode: string, controlled?: FormRef | null, version?: number) {
   const code = MISSION_TYPES.find((t) => t.code === missionTypeCode)?.formCode;
-  const def = code ? latestForm(code) : undefined;
+  const def = code
+    ? version === undefined
+      ? latestForm(code)
+      : getForm(code, version)
+    : undefined;
   if (!def || def.domain !== 'CONTROL') return def;
   const target = controlled ? getForm(controlled.code, controlled.version) : undefined;
   return target ? counterVerificationForm(def, target) : undefined;
@@ -43,12 +47,13 @@ export interface MissionRef {
   id: string;
   reference: string;
   missionTypeCode: string;
+  formVersion?: number;
   /** Formulaire du rapport contrôlé (missions de contre-vérification uniquement). */
   controlledForm?: FormRef | null;
 }
 
 export async function startVisit(mission: MissionRef, capture: CaptureResult) {
-  const form = formFor(mission.missionTypeCode, mission.controlledForm);
+  const form = formFor(mission.missionTypeCode, mission.controlledForm, mission.formVersion);
   if (!form) throw new Error('Aucun formulaire pour ce type de mission.');
   const startedAtDevice = nowIso();
   const start = await enqueue(db, keyProvider, {
@@ -144,6 +149,39 @@ export async function addPhoto(
   requestSync(true);
 }
 
+export async function recordSupervisionStop(
+  visit: LocalVisit,
+  clientId: string,
+  outcome: 'CHECKED' | 'ABSENT',
+) {
+  const recordedAtDevice = nowIso();
+  await enqueue(db, keyProvider, {
+    type: 'SUPERVISION_STOP',
+    entityLocalId: visit.missionId,
+    label: visit.missionReference,
+    method: 'POST',
+    path: `/missions/${visit.missionId}/supervision-stops/${clientId}`,
+    payload: { outcome, recordedAtDevice, offline: offline() },
+    dependsOn: [visit.startOpId],
+    recordedAtDevice,
+  });
+  requestSync(true);
+}
+
+export async function readSupervisionOutcomes(operations: OutboxOperation[]) {
+  const outcomes: Record<string, 'CHECKED' | 'ABSENT'> = {};
+  for (const operation of operations) {
+    if (operation.type !== 'SUPERVISION_STOP') continue;
+    const clientId = operation.path.split('/').at(-1);
+    if (!clientId) continue;
+    const payload = await open<{ outcome?: unknown }>(keyProvider, operation.payload);
+    if (payload.outcome === 'CHECKED' || payload.outcome === 'ABSENT') {
+      outcomes[clientId] = payload.outcome;
+    }
+  }
+  return outcomes;
+}
+
 export async function endVisit(visit: LocalVisit, capture: CaptureResult) {
   const endedAtDevice = nowIso();
   const op = await enqueue(db, keyProvider, {
@@ -153,7 +191,14 @@ export async function endVisit(visit: LocalVisit, capture: CaptureResult) {
     method: 'POST',
     path: `/visits/{op:${visit.startOpId}}/check-out`,
     payload: { endedAtDevice, offline: offline(), ...capture },
-    dependsOn: [visit.startOpId],
+    dependsOn: [
+      visit.startOpId,
+      ...(await db.outbox
+        .where('entityLocalId')
+        .equals(visit.missionId)
+        .filter((op) => op.type === 'SUPERVISION_STOP')
+        .primaryKeys()),
+    ],
     recordedAtDevice: endedAtDevice,
   });
   await db.visits.update(visit.missionId, {
@@ -216,6 +261,7 @@ export async function resumeVisit(
     visitId: string | null;
     payload: Record<string, unknown>;
     status: string;
+    form: FormRef;
     timestamps: { visitStartedAtDevice: string | null; visitEndedAtDevice: string | null };
   } | null>,
 ) {
@@ -223,7 +269,7 @@ export async function resumeVisit(
   if (!report || !report.visitId || report.status !== 'DRAFT') {
     throw new Error('Aucun brouillon à reprendre pour cette mission.');
   }
-  const form = formFor(mission.missionTypeCode, mission.controlledForm);
+  const form = formFor(mission.missionTypeCode, mission.controlledForm, report.form.version);
   if (!form) throw new Error('Aucun formulaire pour ce type de mission.');
   const at = report.timestamps.visitStartedAtDevice ?? nowIso();
   const synthetic = (

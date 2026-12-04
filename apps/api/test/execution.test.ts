@@ -108,6 +108,30 @@ async function newMission() {
   return res.json().id as string;
 }
 
+async function newSavingsMission() {
+  const clients = await ctx.prisma.clientReference.findMany({
+    where: { agencyId: ids.AG01, sourceSystem: 'AUXOBANK', collectorCode: { not: null } },
+    orderBy: { sourceClientId: 'asc' },
+    take: 2,
+  });
+  expect(clients).toHaveLength(2);
+  expect(clients[0]!.collectorCode).toBe(clients[1]!.collectorCode);
+  const res = await send(sup01, '/api/v1/missions', {
+    missionTypeId: ids.MOBILE_SAVINGS_SUPERVISION,
+    title: `Contrôle Épargne ${randomUUID().slice(0, 6)}`,
+    agencyId: ids.AG01,
+    targetType: 'CLIENT',
+    targetId: clients[0]!.id,
+    collectorCode: clients[0]!.collectorCode,
+    clientIds: clients.map((client) => client.id),
+    assignedToId: ids.AGT001,
+    scheduledStartAt: minutesAgo(90),
+    scheduledEndAt: minutesAgo(30),
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return { id: res.json().id as string, clients };
+}
+
 async function runVisit(
   missionId: string,
   gps: { latitude: number; longitude: number; accuracyMeters: number } | null,
@@ -143,6 +167,9 @@ beforeAll(async () => {
     ids[c.replace('-', '')] = (await p.user.findUniqueOrThrow({ where: { employeeCode: c } })).id;
   ids.RECOVERY_VISIT = (
     await p.missionType.findUniqueOrThrow({ where: { code: 'RECOVERY_VISIT' } })
+  ).id;
+  ids.MOBILE_SAVINGS_SUPERVISION = (
+    await p.missionType.findUniqueOrThrow({ where: { code: 'MOBILE_SAVINGS_SUPERVISION' } })
   ).id;
   ids.client01 = (
     await p.clientReference.findFirstOrThrow({
@@ -208,6 +235,174 @@ describe('Démarrage et fin de visite (GPS ponctuel)', () => {
     expect(again.statusCode).toBe(409);
     const m = await ctx.prisma.mission.findUniqueOrThrow({ where: { id: missionId } });
     expect(m.status).toBe('IN_PROGRESS');
+  });
+});
+
+describe('Grille de supervision Épargne mobile (D-046)', () => {
+  it('horodate les résultats, garantit le rejeu idempotent et valide les effectifs au gel', async () => {
+    const { id: missionId, clients } = await newSavingsMission();
+    const started = await send(agt001, `/api/v1/missions/${missionId}/start`, {
+      startedAtDevice: minutesAgo(40),
+      gpsUnavailableReason: 'PERMISSION_DENIED',
+    });
+    expect(started.statusCode, started.body).toBe(201);
+
+    const recordedAtDevice = minutesAgo(20);
+    const stopBody = { outcome: 'CHECKED', recordedAtDevice, offline: true };
+    const stopUrl = `/api/v1/missions/${missionId}/supervision-stops/${clients[0]!.id}`;
+    const stopKey = key();
+    const noKey = await post(ctx.app, agt001, stopUrl, { payload: stopBody });
+    expect(noKey.statusCode).toBe(400);
+    const first = await send(agt001, stopUrl, stopBody, { key: stopKey });
+    const replay = await send(agt001, stopUrl, stopBody, { key: stopKey });
+    expect(first.statusCode, first.body).toBe(200);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(
+      (
+        await send(agt001, stopUrl, { ...stopBody, outcome: 'ABSENT' }, { key: stopKey })
+      ).statusCode,
+    ).toBe(422);
+    const replacement = await send(
+      agt001,
+      stopUrl,
+      { ...stopBody, outcome: 'ABSENT' },
+    );
+    expect(replacement.statusCode).toBe(409);
+
+    const futureDeviceTime = new Date(Date.now() + 60_000).toISOString();
+    const absent = await send(
+      agt001,
+      `/api/v1/missions/${missionId}/supervision-stops/${clients[1]!.id}`,
+      { outcome: 'ABSENT', recordedAtDevice: futureDeviceTime, offline: false },
+    );
+    expect(absent.statusCode, absent.body).toBe(200);
+    const stop = await ctx.prisma.supervisionStop.findUniqueOrThrow({
+      where: { missionId_clientId: { missionId, clientId: clients[0]!.id } },
+    });
+    expect(stop).toMatchObject({ outcome: 'CHECKED', offlineFlag: true });
+    expect(stop.recordedAtDevice?.toISOString()).toBe(recordedAtDevice);
+    expect(stop.receivedAtServer).not.toBeNull();
+    expect(stop.syncedAtServer).not.toBeNull();
+    expect(stop.syncedAtServer!.getTime()).toBeGreaterThanOrEqual(stop.receivedAtServer!.getTime());
+    expect(
+      await ctx.prisma.auditEvent.count({
+        where: {
+          action: 'SUPERVISION_STOP_RECORDED',
+          entityId: `${missionId}:${clients[0]!.id}`,
+        },
+      }),
+    ).toBe(1);
+    const timeAnomaly = await ctx.prisma.auditEvent.findFirstOrThrow({
+      where: {
+        action: 'SUPERVISION_STOP_RECORDED',
+        entityId: `${missionId}:${clients[1]!.id}`,
+      },
+    });
+    expect(timeAnomaly.afterJson).toMatchObject({ deviceTimestampInFuture: true });
+
+    const report = await send(agt001, '/api/v1/reports', {
+      missionId,
+      startedAtDevice: minutesAgo(39),
+      payload: {},
+    });
+    expect(report.statusCode, report.body).toBe(201);
+    expect(report.json().form).toMatchObject({
+      code: 'FORM_MOBILE_SAVINGS_CONTROL',
+      version: 3,
+    });
+    const checkedOut = await send(agt001, `/api/v1/visits/${started.json().id}/check-out`, {
+      endedAtDevice: minutesAgo(5),
+      gpsUnavailableReason: 'PERMISSION_DENIED',
+    });
+    expect(checkedOut.statusCode, checkedOut.body).toBe(200);
+
+    const reportPayload = {
+      visitOutcome: 'DONE',
+      personMet: 'CLIENT',
+      observations: 'Contrôle fictif effectué.',
+      collectorMet: true,
+      booksChecked: 1,
+      discrepanciesFound: false,
+      commercialName: 'Agent de démonstration',
+      activityZone: 'Centre',
+      controlType: 'Terrain',
+      documentsUsed: 'Carnets de collecte',
+      portfolioTotal: 4,
+      clientsTargeted: 2,
+      clientsChecked: 2,
+      clientsAbsent: 0,
+      clientsNotVisited: 0,
+      majorFindings: 'Aucune anomalie majeure.',
+      minorFindings: 'Aucune anomalie mineure.',
+      commercialRecommendations: 'Poursuivre les contrôles.',
+      agencyRecommendations: 'Assurer le suivi.',
+    };
+    const submitUrl = `/api/v1/reports/${report.json().id}/submit`;
+    const invalid = await send(agt001, submitUrl, {
+      payload: reportPayload,
+      recordedAtDevice: now(),
+      offline: false,
+    });
+    expect(invalid.statusCode, invalid.body).toBe(422);
+    expect(invalid.json().message).toContain('grille des passages');
+
+    const valid = await send(agt001, submitUrl, {
+      payload: {
+        ...reportPayload,
+        clientsChecked: 1,
+        clientsAbsent: 1,
+        absenceReasons: 'Un client était absent lors du passage.',
+      },
+      recordedAtDevice: now(),
+      offline: false,
+    });
+    expect(valid.statusCode, valid.body).toBe(200);
+  });
+
+  it('conserve le formulaire v2 pour une sortie sans clients ciblés', async () => {
+    const planned = await send(agt001, '/api/v1/missions', {
+      missionTypeId: ids.MOBILE_SAVINGS_SUPERVISION,
+      title: `Sortie spontanée Épargne ${randomUUID().slice(0, 6)}`,
+      agencyId: ids.AG01,
+      targetType: 'CLIENT',
+      targetId: ids.client01,
+      spontaneous: true,
+      spontaneousReason: 'Vérification ponctuelle demandée par l’agence',
+      scheduledStartAt: minutesAgo(90),
+      scheduledEndAt: minutesAgo(30),
+    });
+    expect(planned.statusCode, planned.body).toBe(201);
+    const missionId = planned.json().id as string;
+    const assigned = await send(sup01, `/api/v1/missions/${missionId}/assign`, {
+      agentId: ids.AGT001,
+    });
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    const started = await send(agt001, `/api/v1/missions/${missionId}/start`, {
+      startedAtDevice: minutesAgo(40),
+      gpsUnavailableReason: 'PERMISSION_DENIED',
+    });
+    expect(started.statusCode, started.body).toBe(201);
+    const report = await send(agt001, '/api/v1/reports', {
+      missionId,
+      startedAtDevice: minutesAgo(39),
+      payload: {},
+    });
+    expect(report.statusCode, report.body).toBe(201);
+    expect(report.json().form).toMatchObject({
+      code: 'FORM_MOBILE_SAVINGS_CONTROL',
+      version: 2,
+    });
+  });
+
+  it('refuse la lecture et la saisie d’un passage depuis une autre agence', async () => {
+    const { id: missionId, clients } = await newSavingsMission();
+    const otherAgencyAgent = await login(ctx.app, 'AGT-004');
+    const result = await send(
+      otherAgencyAgent,
+      `/api/v1/missions/${missionId}/supervision-stops/${clients[0]!.id}`,
+      { outcome: 'CHECKED', recordedAtDevice: now(), offline: false },
+    );
+    expect(result.statusCode).toBe(404);
   });
 });
 

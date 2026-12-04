@@ -49,6 +49,23 @@ export function doualaLocalToIso(date: string, time: string): string {
   return new Date(`${date}T${time}:00${DOUALA_UTC_OFFSET}`).toISOString();
 }
 
+/** Période d'un mois civil à Douala, début inclus et mois suivant exclu. */
+export function doualaMonthPeriod(month: string): { from: string; to: string } {
+  const match = /^((?:19|20)\d{2})-(0[1-9]|1[0-2])$/.exec(month);
+  if (!match) throw new RangeError('Le mois doit être au format AAAA-MM.');
+
+  const year = Number(match[1]);
+  const monthNumber = Number(match[2]);
+  const nextYear = monthNumber === 12 ? year + 1 : year;
+  const nextMonth = monthNumber === 12 ? 1 : monthNumber + 1;
+  const nextMonthStart = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+
+  return {
+    from: doualaLocalToIso(`${month}-01`, '00:00'),
+    to: doualaLocalToIso(nextMonthStart, '00:00'),
+  };
+}
+
 /** Heure locale à Douala (HH:MM) d'un instant. */
 export function doualaTime(value: Date | string): string {
   return new Intl.DateTimeFormat('fr-FR', {

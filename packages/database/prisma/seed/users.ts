@@ -144,5 +144,18 @@ export async function seedUsers(
     ),
     skipDuplicates: true,
   });
+  await prisma.$queryRaw`
+    SELECT setval(
+      'user_employee_code_seq',
+      GREATEST(
+        (SELECT last_value FROM user_employee_code_seq),
+        COALESCE(MAX((substring("employeeCode" FROM '([0-9]+)$'))::bigint), 0),
+        1
+      ),
+      (SELECT is_called FROM user_employee_code_seq)
+        OR COALESCE(MAX((substring("employeeCode" FROM '([0-9]+)$'))::bigint), 0) > 0
+    )
+    FROM "User"
+  `;
   return plan;
 }

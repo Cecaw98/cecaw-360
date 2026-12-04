@@ -1,5 +1,7 @@
 // Tableaux de bord Direction, agences et Recouvrement (§4.30–4.31, F-022) : cohérence avec les
-// KPI, sommes par agence égales au total, périmètre d'agence, règle 8.
+// KPI, sommes par agence égales au total et périmètre d'agence.
+import { createHash, randomUUID } from 'node:crypto';
+import { canonicalJson } from '@cecaw/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { get, login, setupTestApp, teardown, type Session, type TestContext } from './helpers.js';
 
@@ -13,6 +15,62 @@ async function body(session: Session, url: string) {
   const res = await get(ctx.app, session, url);
   expect(res.statusCode, res.body).toBe(200);
   return res.json();
+}
+
+async function addSavingsReport(
+  authorId: string,
+  agencyId: string,
+  startedAtDevice: Date,
+  status: 'DRAFT' | 'SUBMITTED' = 'SUBMITTED',
+) {
+  const [type, target] = await Promise.all([
+    ctx.prisma.missionType.findUniqueOrThrow({
+      where: { code: 'MOBILE_SAVINGS_SUPERVISION' },
+      include: { formTemplate: true },
+    }),
+    ctx.prisma.clientReference.findFirstOrThrow({ where: { agencyId } }),
+  ]);
+  if (!type.formTemplate) throw new Error('Formulaire Épargne mobile absent du seed de test.');
+  const mission = await ctx.prisma.mission.create({
+    data: {
+      reference: `OBJ-${randomUUID()}`,
+      title: 'Sortie Épargne mobile de test',
+      agencyId,
+      missionTypeId: type.id,
+      targetType: 'CLIENT',
+      targetId: target.id,
+      assignedToId: authorId,
+      status: 'REPORT_SUBMITTED',
+    },
+  });
+  const payloadJson = { observations: 'Sortie de test' };
+  const reportHash = createHash('sha256').update(canonicalJson(payloadJson)).digest('hex');
+  await ctx.prisma.report.create({
+    data: {
+      missionId: mission.id,
+      authorId,
+      formTemplateId: type.formTemplate.id,
+      formVersion: type.formTemplate.version,
+      status,
+      startedAtDevice,
+      payloadJson,
+      ...(status === 'SUBMITTED'
+        ? {
+            submittedAtServer: new Date(startedAtDevice.getTime() + 60 * 60 * 1000),
+            immutableHash: reportHash,
+            versions: {
+              create: {
+                versionNumber: 1,
+                payloadJson,
+                hash: reportHash,
+                kind: 'INITIAL',
+                createdById: authorId,
+              },
+            },
+          }
+        : {}),
+    },
+  });
 }
 
 beforeAll(async () => {
@@ -112,4 +170,39 @@ describe('Tableau de bord Recouvrement (§4.31)', () => {
       r.byAgency[0].population,
     );
   });
+});
+it('présente les superviseurs sans sortie et protège les objectifs par agence', async () => {
+  const path = '/api/v1/dashboard/supervision-objectives?month=1999-01';
+  const rows = await body(sup01, path);
+  const expected = await ctx.prisma.user.findMany({
+    where: { active: true, agencyId: ag01, roles: { some: { role: { code: 'SUPERVISEUR' } } } },
+    select: { id: true },
+  });
+  expect(rows.map((r: { id: string }) => r.id).sort()).toEqual(expected.map((r) => r.id).sort());
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) expect(row).toMatchObject({ monthly: 0, annual: 0, scheduledDays: 0 });
+  expect((await get(ctx.app, agt001, path)).statusCode).toBe(403);
+});
+
+it('compte les journées locales distinctes avec rapport soumis et limite les données à l’agence', async () => {
+  const supervisor = await ctx.prisma.user.findUniqueOrThrow({
+    where: { employeeCode: 'SUP-01' },
+  });
+  const otherSupervisor = await ctx.prisma.user.findUniqueOrThrow({
+    where: { employeeCode: 'SUP-02' },
+  });
+  const otherAgency = await ctx.prisma.agency.findUniqueOrThrow({ where: { code: 'AG-02' } });
+
+  await addSavingsReport(supervisor.id, ag01, new Date('2023-12-31T23:30:00Z'));
+  await addSavingsReport(supervisor.id, ag01, new Date('2024-01-01T23:30:00Z'));
+  await addSavingsReport(supervisor.id, ag01, new Date('2024-01-02T12:00:00Z'));
+  await addSavingsReport(supervisor.id, ag01, new Date('2024-01-04T12:00:00Z'));
+  await addSavingsReport(supervisor.id, ag01, new Date('2024-02-05T12:00:00Z'));
+  await addSavingsReport(supervisor.id, ag01, new Date('2024-01-03T12:00:00Z'), 'DRAFT');
+  await addSavingsReport(otherSupervisor.id, otherAgency.id, new Date('2024-01-02T12:00:00Z'));
+
+  const rows = await body(sup01, '/api/v1/dashboard/supervision-objectives?month=2024-01');
+  const own = rows.find((row: { id: string }) => row.id === supervisor.id);
+  expect(own).toMatchObject({ monthly: 3, annual: 4, scheduledDays: 2 });
+  expect(rows.some((row: { id: string }) => row.id === otherSupervisor.id)).toBe(false);
 });

@@ -317,3 +317,77 @@ describe('T11 — import contrôlé', () => {
     );
   });
 });
+it('importe un portefeuille AUXOBANK et permet une tournée partiellement visitée', async () => {
+  const rows = [1, 2, 3].map((n) => ({
+    identifiant_client: id(100 + n),
+    code_agence: 'AG-01',
+    nom: 'Client tournée ' + n,
+    type_client: 'PARTICULIER',
+    statut: 'ACTIF',
+    code_collecteur: n === 3 ? 'autre-' + run : run,
+    nom_collecteur: 'Collecteur test',
+  }));
+  const res = await send(
+    ait,
+    '/api/v1/imports/execute',
+    body('CLIENT', JSON.stringify({ donnees_fictives: true, lignes: rows }), {
+      sourceSystem: 'AUXOBANK',
+      format: 'JSON',
+      filename: 'tournee.json',
+    }),
+  );
+  expect(res.statusCode, res.body).toBe(201);
+  const list = await get(
+    ctx.app,
+    sup,
+    '/api/v1/missions/collector-portfolio?agencyId=' + ag01 + '&collectorCode=' + run,
+  );
+  expect(list.statusCode, list.body).toBe(200);
+  const clients = list.json() as { id: string }[];
+  expect(clients).toHaveLength(2);
+  const type = await ctx.prisma.missionType.findUniqueOrThrow({
+    where: { code: 'MOBILE_SAVINGS_SUPERVISION' },
+  });
+  const agent = await ctx.prisma.user.findUniqueOrThrow({ where: { employeeCode: 'AGT-001' } });
+  const mission = {
+    missionTypeId: type.id,
+    agencyId: ag01,
+    title: 'Sortie du collecteur',
+    targetType: 'CLIENT',
+    targetId: clients[0]!.id,
+    collectorCode: run,
+    clientIds: clients.map((c) => c.id),
+    assignedToId: agent.id,
+    scheduledStartAt: new Date().toISOString(),
+    scheduledEndAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const create = (payload: unknown) =>
+    post(ctx.app, sup, '/api/v1/missions', {
+      payload,
+      headers: { 'idempotency-key': randomUUID() },
+    });
+  expect((await create({ ...mission, collectorCode: 'autre-' + run })).statusCode).toBe(422);
+  const created = await create(mission);
+  expect(created.statusCode, created.body).toBe(201);
+  const mid = created.json().id;
+  await ctx.prisma.mission.update({ where: { id: mid }, data: { status: 'IN_PROGRESS' } });
+  const visit = await post(
+    ctx.app,
+    await login(ctx.app, 'AGT-001'),
+    '/api/v1/missions/' + mid + '/supervision-stops/' + clients[0]!.id,
+    {
+      payload: {
+        outcome: 'ABSENT',
+        recordedAtDevice: new Date().toISOString(),
+        offline: false,
+      },
+      headers: { 'idempotency-key': randomUUID() },
+    },
+  );
+  expect(visit.statusCode, visit.body).toBe(200);
+  const detail = await get(ctx.app, sup, '/api/v1/missions/' + mid);
+  expect(detail.json().supervisionStops.map((s: { outcome: string | null }) => s.outcome)).toEqual([
+    'ABSENT',
+    null,
+  ]);
+});

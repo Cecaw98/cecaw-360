@@ -73,6 +73,7 @@ export default function MissionDetailPage({ params }: { params: Promise<{ id: st
         <MissionActions mission={m} />
       </div>
 
+      {!!m.supervisionStops?.length && <Card><CardHeader><CardTitle>Clients du collecteur {m.supervisionStops[0]?.collectorName}</CardTitle></CardHeader><CardContent><ul>{m.supervisionStops.map(s=><li key={s.clientId}>{s.name} — {s.outcome==='CHECKED'?'Contrôlé':s.outcome==='ABSENT'?'Absent lors du passage':'Non visité'} {s.visitedAt && fmt(s.visitedAt)}</li>)}</ul></CardContent></Card>}
       <MissionReportLink missionId={m.id} />
       <MissionFollowUp mission={m} />
 

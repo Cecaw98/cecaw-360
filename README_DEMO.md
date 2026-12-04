@@ -48,6 +48,11 @@ qui ne correspond à aucun abonné réel.
   l'inventaire officiel de CECAW), 2 zones par agence.
 - Environ 600 clients (extractions de démonstration `CB-DEMO-…` / `AX-DEMO-…`), 250 prospects,
   environ 500 lieux, sur un historique de 6 mois calculé à partir de `DEMO_ANCHOR_DATE`.
+- **Épargne mobile** : chaque agence dispose d'un collecteur fictif avec 4 clients AUXOBANK actifs.
+  Dans « Nouvelle mission », choisir « Supervision Épargne mobile », l'agence et le collecteur,
+  puis cocher plusieurs clients. Après affectation, ouvrir la mission sur la PWA : « Client contrôlé »,
+  « Client absent » et « Non visité » restent trois résultats distincts ; les effectifs du rapport v3
+  sont calculés depuis cette grille et vérifiés avant soumission.
 - **Missions (étape 2)** : environ 4 800 missions sur 6 mois et 2 semaines de planification, tous statuts,
   avec réaffectations, reports et annulations motivés, sorties spontanées, retards et quelques doublons
   volontaires (alerte de coordination). Changer `DEMO_ANCHOR_DATE` exige `pnpm db:reset:demo` avant le seed.

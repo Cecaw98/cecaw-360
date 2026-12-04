@@ -128,7 +128,35 @@ export default function NewMissionPage() {
   const targetKind = type
     ? (MISSION_TYPES.find((d) => d.code === type.code)?.targetTypes[0] as 'CLIENT' | 'PROSPECT')
     : undefined;
-  const targets = useTargets(targetKind, values.agencyId, search);
+  const multi = type?.code === 'MOBILE_SAVINGS_SUPERVISION';
+  const [collector, setCollector] = useState('');
+  const [picked, setPicked] = useState<TargetOption[]>([]);
+  const resetPortfolio = () => {
+    setCollector('');
+    setPicked([]);
+    setSelectedTarget(null);
+    form.setValue('targetId', '');
+    setSearch('');
+  };
+  const ordinary = useTargets(multi ? undefined : targetKind, values.agencyId, search);
+  const collectors = useQuery({
+    queryKey: ['collectors', values.agencyId],
+    enabled: multi && !!values.agencyId,
+    queryFn: () =>
+      api.request<TargetOption[]>(
+        '/missions/collector-portfolio' + toQuery({ agencyId: values.agencyId }),
+      ),
+  });
+  const portfolio = useQuery({
+    queryKey: ['portfolio-select', values.agencyId, collector, search],
+    enabled: multi && !!collector,
+    queryFn: () =>
+      api.request<TargetOption[]>(
+        '/missions/collector-portfolio' +
+          toQuery({ agencyId: values.agencyId, collectorCode: collector, q: search }),
+      ),
+  });
+  const targets = multi ? portfolio : ordinary;
   const agents = useAssignableAgents(values.agencyId || undefined);
   const startIso =
     values.date && values.start ? doualaLocalToIso(values.date, values.start) : undefined;
@@ -163,6 +191,7 @@ export default function NewMissionPage() {
           agencyId: v.agencyId,
           targetType: targetKind,
           targetId: v.targetId,
+          ...(multi ? { collectorCode: collector, clientIds: picked.map((c) => c.id) } : {}),
           ...(v.assignedToId ? { assignedToId: v.assignedToId } : {}),
           scheduledStartAt: doualaLocalToIso(v.date, v.start),
           scheduledEndAt: doualaLocalToIso(v.date, v.end),
@@ -198,7 +227,7 @@ export default function NewMissionPage() {
                   aria-invalid={!!errors.missionTypeId}
                   {...form.register('missionTypeId', {
                     onChange: () => {
-                      form.setValue('targetId', '');
+                      resetPortfolio();
                       setSelectedTarget(null);
                     },
                   })}
@@ -219,7 +248,7 @@ export default function NewMissionPage() {
                 <Select
                   id="agencyId"
                   aria-invalid={!!errors.agencyId}
-                  {...form.register('agencyId')}
+                  {...form.register('agencyId', { onChange: resetPortfolio })}
                 >
                   {scope.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -231,9 +260,40 @@ export default function NewMissionPage() {
               </div>
             </div>
 
-            <fieldset className="flex flex-col gap-2" disabled={!targetKind}>
+            {multi && (
+              <label>
+                Collecteur AUXOBANK
+                <Select
+                  value={collector}
+                  onChange={(e) => {
+                    resetPortfolio();
+                    setCollector(e.target.value);
+                  }}
+                >
+                  <option value="">Choisir un collecteur…</option>
+                  {collectors.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label} ({c.id})
+                    </option>
+                  ))}
+                </Select>
+                {collectors.isError
+                  ? 'Chargement des collecteurs impossible.'
+                  : collectors.data?.length === 0
+                    ? 'Aucun portefeuille AUXOBANK importé pour cette agence.'
+                    : ''}
+              </label>
+            )}
+            <fieldset
+              className="flex flex-col gap-2"
+              disabled={!targetKind || (multi && !collector)}
+            >
               <legend className="text-sm font-medium">
-                {targetKind === 'PROSPECT' ? 'Prospect visé' : 'Client visé'}
+                {targetKind === 'PROSPECT'
+                  ? 'Prospect visé'
+                  : multi
+                    ? 'Clients à visiter (' + picked.length + ')'
+                    : 'Client visé'}
                 {!targetKind && (
                   <span className="text-cecaw-gray-500"> (choisir d’abord le type)</span>
                 )}
@@ -246,7 +306,7 @@ export default function NewMissionPage() {
               />
               <div
                 className="border-cecaw-gray-300 max-h-56 overflow-y-auto rounded-md border bg-white"
-                role="radiogroup"
+                role={multi ? 'group' : 'radiogroup'}
                 aria-label="Cibles"
               >
                 {(targets.data ?? []).map((t) => (
@@ -255,10 +315,29 @@ export default function NewMissionPage() {
                     className="hover:bg-cecaw-blue-50 flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"
                   >
                     <input
-                      type="radio"
+                      type={multi ? 'checkbox' : 'radio'}
                       value={t.id}
-                      checked={values.targetId === t.id}
+                      checked={multi ? picked.some((c) => c.id === t.id) : values.targetId === t.id}
                       onChange={() => {
+                        if (multi) {
+                          const next = picked.some((c) => c.id === t.id)
+                            ? picked.filter((c) => c.id !== t.id)
+                            : [...picked, t];
+                          setPicked(next);
+                          form.setValue('targetId', next[0]?.id ?? '', { shouldValidate: true });
+                          setSelectedTarget(
+                            next.length
+                              ? {
+                                  id: collector,
+                                  label:
+                                    collectors.data?.find((c) => c.id === collector)?.label ??
+                                    collector,
+                                  detail: '',
+                                }
+                              : null,
+                          );
+                          return;
+                        }
                         form.setValue('targetId', t.id, { shouldValidate: true });
                         setSelectedTarget(t);
                       }}

@@ -13,6 +13,7 @@ import {
   canonicalJson,
   evaluateCoherence,
   getForm,
+  latestForm,
   serializableDefinition,
 } from '@cecaw/shared';
 import { findRepoRoot } from '../../src/env.ts';
@@ -24,6 +25,9 @@ const MINUTE = 60_000;
 const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 
 export async function seedFormTemplates(prisma: PrismaClient) {
+  const latestVersions = new Map(
+    MISSION_TYPES.map((type) => [type.formCode, latestForm(type.formCode)!.version]),
+  );
   for (const f of ALL_FORMS) {
     await prisma.formTemplate.upsert({
       where: { code_version: { code: f.code, version: f.version } },
@@ -33,15 +37,21 @@ export async function seedFormTemplates(prisma: PrismaClient) {
         name: f.name,
         version: f.version,
         schemaJson: serializableDefinition(f) as unknown as Prisma.InputJsonValue,
-        active: true,
+        active: f.version === latestVersions.get(f.code),
       },
-      update: {}, // une version publiée n'est jamais modifiée
+      update: { active: f.version === latestVersions.get(f.code) }, // une version publiée n'est jamais modifiée
     });
   }
   for (const t of MISSION_TYPES) {
     await prisma.missionType.update({
       where: { code: t.code },
-      data: { formTemplateId: seedId('form', `${t.formCode}:v1`) },
+      data: {
+        formTemplateId: (
+          await prisma.formTemplate.findUniqueOrThrow({
+            where: { code_version: { code: t.formCode, version: latestForm(t.formCode)!.version } },
+          })
+        ).id,
+      },
     });
   }
 }

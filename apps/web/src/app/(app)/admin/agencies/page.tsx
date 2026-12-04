@@ -32,7 +32,7 @@ export default function AgenciesAdmin() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader
         title="Agences"
-        description="Créer une agence et la rattacher à une région existante. L’accès des autres utilisateurs reste à attribuer explicitement."
+        description="Créer une agence et la rattacher à une région existante. Son code est attribué automatiquement ; l’accès des autres utilisateurs reste à attribuer explicitement."
       />
       {created ? (
         <Card className="flex flex-col gap-3 p-4">
@@ -66,7 +66,6 @@ export default function AgenciesAdmin() {
               setError('');
               const f = new FormData(e.currentTarget);
               const parsed = agencyCreateSchema.safeParse({
-                code: String(f.get('code')).toUpperCase(),
                 name: f.get('name'),
                 regionId: f.get('regionId'),
                 city: String(f.get('city') || '') || undefined,
@@ -98,19 +97,6 @@ export default function AgenciesAdmin() {
             }}
           >
             <fieldset disabled={busy || pending !== null} className="grid gap-3 sm:grid-cols-2">
-              <label>
-                Code agence
-                <Input
-                  name="code"
-                  required
-                  minLength={2}
-                  maxLength={30}
-                  placeholder="AG-07"
-                  onChange={(e) => {
-                    e.target.value = e.target.value.toUpperCase();
-                  }}
-                />
-              </label>
               <label>
                 Nom de l’agence
                 <Input name="name" required minLength={3} maxLength={150} />

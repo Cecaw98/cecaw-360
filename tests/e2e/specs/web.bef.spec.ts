@@ -17,8 +17,7 @@ test('web : création d’une agence puis d’un agent rattaché', async ({ page
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page, 'AIT-01');
   await page.goto('/admin/agencies');
-  const code = `E2E-${Date.now()}`;
-  await page.getByLabel('Code agence', { exact: true }).fill(code);
+  await expect(page.getByLabel('Code agence', { exact: true })).toHaveCount(0);
   await page.getByLabel('Nom de l’agence', { exact: true }).fill('Agence fictive de recette');
   await page.getByLabel('Région', { exact: true }).selectOption({ index: 1 });
   await page.getByLabel('Ville', { exact: true }).fill('Ville fictive');
@@ -27,23 +26,26 @@ test('web : création d’une agence puis d’un agent rattaché', async ({ page
     .fill('Ouverture fictive pour recette automatisée');
   await page.screenshot({ path: test.info().outputPath('creation-agence.png'), fullPage: true });
   await page.getByRole('button', { name: 'Créer l’agence', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Agence créée' })).toBeVisible();
+  const agencyStatus = page.getByRole('status').filter({ hasText: 'Agence créée' });
+  await expect(agencyStatus).toBeVisible();
+  const agencyText = (await agencyStatus.textContent()) ?? '';
+  const agencyCode = agencyText.match(/AG-\d+/)?.[0];
+  expect(agencyCode).toBeTruthy();
   await page.goto('/agents');
   await page.getByRole('link', { name: 'Nouvel agent', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Agent terrain', exact: true })).toBeChecked();
-  const userCode = `AGT-${Date.now().toString(36).toUpperCase()}`;
-  await page.getByLabel('Matricule', { exact: true }).fill(userCode);
+  await expect(page.getByLabel('Matricule', { exact: true })).toHaveCount(0);
   await page.getByLabel('Prénom', { exact: true }).fill('Agent');
   await page.getByLabel('Nom', { exact: true }).fill('Fictif');
   await page
     .getByLabel('Adresse e-mail', { exact: true })
-    .fill(userCode.toLowerCase() + '@demo.cecaw.invalid');
+    .fill(`e2e-agent-${Date.now()}@demo.cecaw.invalid`);
   await page
     .getByLabel('Agence de rattachement', { exact: true })
-    .selectOption({ label: code + ' — Agence fictive de recette' });
+    .selectOption({ label: agencyCode + ' — Agence fictive de recette' });
   await page.getByRole('button', { name: 'Créer le compte', exact: true }).click();
   await expect(page.getByLabel('Mot de passe provisoire', { exact: true })).toBeVisible();
-  await expect(page.getByText('Compte créé : ' + userCode, { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Compte créé : EMP-\d{6,}$/)).toBeVisible();
 });
 test('web : prospect avec domicile et activité, sans GPS', async ({ page }) => {
   await login(page, 'AGT-001');

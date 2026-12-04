@@ -490,3 +490,202 @@ export const FORM_COUNTER_VERIFICATION_V1: FormDefinition = {
     },
   ],
 };
+
+export const FORM_MOBILE_SAVINGS_CONTROL_V2: FormDefinition = {
+  ...FORM_MOBILE_SAVINGS_CONTROL_V1,
+  version: 2,
+  fields: [
+    ...FORM_MOBILE_SAVINGS_CONTROL_V1.fields.filter((field) => field.code !== 'anomalies'),
+    {
+      code: 'commercialName',
+      label: 'Commerciale contrôlée',
+      type: 'text',
+      required: true,
+      section: 'Contrôle',
+    },
+    {
+      code: 'activityZone',
+      label: 'Zone d’activité',
+      type: 'text',
+      required: true,
+      section: 'Contrôle',
+    },
+    {
+      code: 'controlType',
+      label: 'Type de contrôle',
+      type: 'text',
+      required: true,
+      section: 'Contrôle',
+    },
+    {
+      code: 'documentsUsed',
+      label: 'Documents utilisés',
+      type: 'text',
+      required: true,
+      section: 'Contrôle',
+    },
+    {
+      code: 'portfolioTotal',
+      label: 'Clients du portefeuille',
+      type: 'number',
+      required: true,
+      section: 'Couverture',
+      min: 0,
+    },
+    {
+      code: 'clientsTargeted',
+      label: 'Clients ciblés',
+      type: 'number',
+      required: true,
+      section: 'Couverture',
+      min: 0,
+    },
+    {
+      code: 'clientsChecked',
+      label: 'Clients contrôlés',
+      type: 'number',
+      required: true,
+      section: 'Couverture',
+      min: 0,
+    },
+    {
+      code: 'clientsAbsent',
+      label: 'Clients non contrôlés ou absents',
+      type: 'number',
+      required: true,
+      section: 'Couverture',
+      min: 0,
+    },
+    {
+      code: 'absenceReasons',
+      label: 'Motifs des absences ou des contrôles non réalisés',
+      type: 'textarea',
+      required: false,
+      section: 'Bilan',
+    },
+    {
+      code: 'majorFindings',
+      label: 'Anomalies majeures constatées',
+      type: 'textarea',
+      required: true,
+      section: 'Bilan',
+    },
+    {
+      code: 'minorFindings',
+      label: 'Anomalies mineures constatées',
+      type: 'textarea',
+      required: true,
+      section: 'Bilan',
+    },
+    {
+      code: 'commercialRecommendations',
+      label: 'Recommandations pour la commerciale',
+      type: 'textarea',
+      required: true,
+      section: 'Bilan',
+    },
+    {
+      code: 'agencyRecommendations',
+      label: 'Recommandations pour l’agence',
+      type: 'textarea',
+      required: true,
+      section: 'Bilan',
+    },
+  ],
+  rules: [
+    {
+      path: 'clientsTargeted',
+      message:
+        'Les effectifs doivent être des entiers et les clients ciblés doivent appartenir au portefeuille.',
+      test: (p) =>
+        ['portfolioTotal', 'clientsTargeted', 'clientsChecked', 'clientsAbsent'].every((k) =>
+          Number.isInteger(p[k]),
+        ) && Number(p.clientsTargeted) <= Number(p.portfolioTotal),
+    },
+    {
+      path: 'clientsChecked',
+      message:
+        'La somme des clients contrôlés et non contrôlés doit correspondre aux clients ciblés.',
+      test: (p) => Number(p.clientsChecked) + Number(p.clientsAbsent) === Number(p.clientsTargeted),
+    },
+    {
+      path: 'absenceReasons',
+      message: 'Précisez les motifs pour les clients non contrôlés.',
+      test: (p) => !Number(p.clientsAbsent) || Boolean(String(p.absenceReasons ?? '').trim()),
+    },
+  ],
+};
+
+export const FORM_MOBILE_SAVINGS_CONTROL_V3: FormDefinition = {
+  ...FORM_MOBILE_SAVINGS_CONTROL_V2,
+  version: 3,
+  fields: FORM_MOBILE_SAVINGS_CONTROL_V2.fields.flatMap((field) => {
+    if (field.code === 'clientsAbsent') {
+      return [
+        {
+          ...field,
+          label: 'Clients absents',
+          readOnly: true,
+          help: 'Calculé depuis la grille des passages.',
+        },
+        {
+          code: 'clientsNotVisited',
+          label: 'Clients ciblés non visités',
+          type: 'number',
+          required: true,
+          section: 'Couverture',
+          min: 0,
+          readOnly: true,
+          help: 'Calculé depuis les clients ciblés sans résultat de passage.',
+        },
+      ];
+    }
+    if (['clientsTargeted', 'clientsChecked'].includes(field.code)) {
+      return [
+        {
+          ...field,
+          readOnly: true,
+          help:
+            field.code === 'clientsTargeted'
+              ? 'Calculé depuis les clients inclus dans la mission.'
+              : 'Calculé depuis les passages marqués « Client contrôlé ».',
+        },
+      ];
+    }
+    if (field.code === 'portfolioTotal') {
+      return [
+        {
+          ...field,
+          help: 'Effectif total du portefeuille du collecteur à la date de la sortie.',
+        },
+      ];
+    }
+    if (field.code === 'absenceReasons') {
+      return [{ ...field, label: 'Motifs des absences constatées' }];
+    }
+    return [field];
+  }),
+  rules: [
+    {
+      path: 'clientsTargeted',
+      message: 'Les effectifs doivent être des entiers et les clients ciblés appartenir au portefeuille.',
+      test: (p) =>
+        ['portfolioTotal', 'clientsTargeted', 'clientsChecked', 'clientsAbsent', 'clientsNotVisited']
+          .every((k) => Number.isInteger(p[k])) &&
+        Number(p.clientsTargeted) <= Number(p.portfolioTotal),
+    },
+    {
+      path: 'clientsChecked',
+      message:
+        'Les clients contrôlés, absents et non visités doivent couvrir exactement les clients ciblés.',
+      test: (p) =>
+        Number(p.clientsChecked) + Number(p.clientsAbsent) + Number(p.clientsNotVisited) ===
+        Number(p.clientsTargeted),
+    },
+    {
+      path: 'absenceReasons',
+      message: 'Précisez les motifs des absences constatées.',
+      test: (p) => !Number(p.clientsAbsent) || Boolean(String(p.absenceReasons ?? '').trim()),
+    },
+  ],
+};

@@ -58,6 +58,22 @@ describe("Garde d'environnement", () => {
   });
 });
 
+describe('Formulaires versionnés', () => {
+  it('active la v3 Épargne mobile sans modifier les définitions historiques', async () => {
+    const templates = await prisma.formTemplate.findMany({
+      where: { code: 'FORM_MOBILE_SAVINGS_CONTROL' },
+      orderBy: { version: 'asc' },
+    });
+    expect(templates.map((template) => template.version)).toEqual([1, 2, 3]);
+    expect(templates.filter((template) => template.active).map((template) => template.version)).toEqual(
+      [3],
+    );
+    expect(templates[2]!.schemaJson).toEqual(
+      shared.serializableDefinition(shared.getForm('FORM_MOBILE_SAVINGS_CONTROL', 3)!),
+    );
+  });
+});
+
 describe('Seed de démonstration', () => {
   it('est idempotent : une seconde exécution ne crée aucun doublon', async () => {
     const before = await counts();
@@ -73,6 +89,24 @@ describe('Seed de démonstration', () => {
       where: { roles: { some: { role: { code: 'AGENT_TERRAIN' } } } },
     });
     expect(agents).toBe(15);
+  });
+
+  it('crée un portefeuille fictif multi-clients pour chaque collecteur Épargne mobile', async () => {
+    const agencies = await prisma.agency.findMany({ select: { id: true, code: true } });
+    for (const agency of agencies) {
+      const clients = await prisma.clientReference.findMany({
+        where: {
+          agencyId: agency.id,
+          sourceSystem: 'AUXOBANK',
+          sourceClientId: { startsWith: `AX-DEMO-PORT-${agency.code}-` },
+        },
+        select: { status: true, assignedAgentId: true, collectorCode: true },
+      });
+      expect(clients).toHaveLength(4);
+      expect(clients.every((client) => client.status === 'ACTIF')).toBe(true);
+      expect(new Set(clients.map((client) => client.collectorCode)).size).toBe(1);
+      expect(new Set(clients.map((client) => client.assignedAgentId)).size).toBe(1);
+    }
   });
 
   it('rattache chaque lieu à l’agence de son propriétaire', async () => {

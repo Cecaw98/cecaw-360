@@ -13,7 +13,7 @@ let ctx: TestContext;
 let itAdmin: Session;
 let supervisor: Session;
 let agent: Session;
-let agencyId: string | null = null;
+const agencyIds: string[] = [];
 let regionId: string;
 beforeAll(async () => {
   ctx = await setupTestApp();
@@ -23,9 +23,9 @@ beforeAll(async () => {
   regionId = (await ctx.prisma.region.findFirstOrThrow()).id;
 });
 afterAll(async () => {
-  if (agencyId) {
-    await ctx.prisma.userAgencyScope.deleteMany({ where: { agencyId } });
-    await ctx.prisma.agency.delete({ where: { id: agencyId } });
+  if (agencyIds.length) {
+    await ctx.prisma.userAgencyScope.deleteMany({ where: { agencyId: { in: agencyIds } } });
+    await ctx.prisma.agency.deleteMany({ where: { id: { in: agencyIds } } });
   }
   await teardown(ctx);
 });
@@ -33,7 +33,6 @@ const send = (s: Session, path: string, payload: unknown, key = randomUUID()) =>
   post(ctx.app, s, path, { payload, headers: { 'idempotency-key': key } });
 it('crée une agence une seule fois, attribue seulement son créateur et refuse les autres profils', async () => {
   const body = {
-    code: 'TEST-' + randomUUID().slice(0, 8).toUpperCase(),
     name: 'Agence fictive de recette',
     regionId,
     city: 'Ville fictive',
@@ -45,11 +44,21 @@ it('crée une agence une seule fois, attribue seulement son créateur et refuse 
     .items.map((a: { id: string }) => a.id);
   const r = await send(itAdmin, '/api/v1/admin/agencies', body, key);
   expect(r.statusCode, r.body).toBe(201);
-  agencyId = r.json().id;
+  const agencyId = r.json().id as string;
+  agencyIds.push(agencyId);
+  expect(r.json().code).toMatch(/^AG-\d{2,}$/);
   const replay = await send(itAdmin, '/api/v1/admin/agencies', body, key);
   expect(replay.statusCode, replay.body).toBe(201);
   expect(replay.json().id).toBe(agencyId);
-  expect((await send(itAdmin, '/api/v1/admin/agencies', body)).statusCode).toBe(409);
+  expect(replay.json().code).toBe(r.json().code);
+  expect(
+    (
+      await send(itAdmin, '/api/v1/admin/agencies', {
+        ...body,
+        code: 'AG-999',
+      })
+    ).statusCode,
+  ).toBe(400);
   expect((await send(supervisor, '/api/v1/admin/agencies', body)).statusCode).toBe(403);
   expect((await send(agent, '/api/v1/admin/agencies', body)).statusCode).toBe(403);
   expect((await get(ctx.app, supervisor, `/api/v1/agencies/${agencyId}`)).statusCode).toBe(404);
@@ -63,13 +72,45 @@ it('crée une agence une seule fois, attribue seulement son créateur et refuse 
     await ctx.prisma.auditEvent.count({ where: { action: 'AGENCY_CREATED', entityId: agencyId } }),
   ).toBe(1);
 });
+it('incrémente le code agence et protège les créations concurrentes', async () => {
+  const create = (name: string) =>
+    send(itAdmin, '/api/v1/admin/agencies', {
+      name,
+      regionId,
+      reason: 'Création pour recette automatisée',
+    });
+  const first = await create('Agence fictive séquentielle');
+  expect(first.statusCode, first.body).toBe(201);
+  agencyIds.push(first.json().id);
+  const next = await create('Agence fictive suivante');
+  expect(next.statusCode, next.body).toBe(201);
+  agencyIds.push(next.json().id);
+  expect(Number(next.json().code.slice(3))).toBe(Number(first.json().code.slice(3)) + 1);
+
+  const [a, b] = await Promise.all([
+    create('Agence fictive concurrente A'),
+    create('Agence fictive concurrente B'),
+  ]);
+  expect(a.statusCode, a.body).toBe(201);
+  expect(b.statusCode, b.body).toBe(201);
+  agencyIds.push(a.json().id, b.json().id);
+  expect(a.json().code).not.toBe(b.json().code);
+});
 it('contrôle région, CSRF et permission globale de création', async () => {
   const body = {
-    code: 'TEST-' + randomUUID().slice(0, 8).toUpperCase(),
     name: 'Agence fictive invalide',
     regionId: randomUUID(),
     reason: 'Recette région invalide',
   };
+  expect(
+    (
+      await send(itAdmin, '/api/v1/admin/agencies', {
+        ...body,
+        regionId,
+        code: 'AG-999',
+      })
+    ).statusCode,
+  ).toBe(400);
   expect((await send(itAdmin, '/api/v1/admin/agencies', body)).statusCode).toBe(404);
   expect((await get(ctx.app, supervisor, '/api/v1/admin/regions')).statusCode).toBe(403);
   expect(

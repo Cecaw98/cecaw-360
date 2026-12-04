@@ -413,21 +413,41 @@ model DeviceRegistration {
 // §3.4 Clients et prospects
 // ============================================================================================
 
+model SupervisionStop {
+  missionId        String          @db.Uuid
+  clientId         String          @db.Uuid
+  collectorCode    String
+  collectorName    String
+  outcome          String?
+  visitedAt        DateTime?       @db.Timestamptz(3)
+  recordedAtDevice DateTime?       @db.Timestamptz(3)
+  receivedAtServer DateTime?       @db.Timestamptz(3)
+  syncedAtServer   DateTime?       @db.Timestamptz(3)
+  offlineFlag      Boolean         @default(false)
+  mission          Mission         @relation(fields: [missionId], references: [id])
+  client           ClientReference @relation(fields: [clientId], references: [id])
+
+  @@id([missionId, clientId])
+}
+
 model ClientReference {
-  id               String       @id @default(uuid()) @db.Uuid
+  collectorCode    String?
+  collectorName    String?
+  supervisionStops SupervisionStop[]
+  id               String            @id @default(uuid()) @db.Uuid
   sourceSystem     SourceSystem
   sourceClientId   String
-  agencyId         String       @db.Uuid
+  agencyId         String            @db.Uuid
   displayName      String
   clientType       String
   phone            String?
   status           String
   /// Agent responsable (affectation pour la portée OWN)
-  assignedAgentId  String?      @db.Uuid
-  sourceSnapshotAt DateTime?    @db.Timestamptz(3)
-  importBatchId    String?      @db.Uuid
-  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+  assignedAgentId  String?           @db.Uuid
+  sourceSnapshotAt DateTime?         @db.Timestamptz(3)
+  importBatchId    String?           @db.Uuid
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
 
   agency          Agency                 @relation(fields: [agencyId], references: [id])
   importBatch     ImportBatch?           @relation(fields: [importBatchId], references: [id])
@@ -440,6 +460,7 @@ model ClientReference {
   promises        PaymentPromise[]
 
   @@unique([sourceSystem, sourceClientId])
+  @@index([agencyId, collectorCode])
   @@index([agencyId])
   @@index([assignedAgentId])
 }
@@ -689,6 +710,7 @@ model MissionType {
 }
 
 model Mission {
+  supervisionStops       SupervisionStop[]
   id                     String            @id @default(uuid()) @db.Uuid
   reference              String            @unique
   missionTypeId          String            @db.Uuid
@@ -1174,7 +1196,7 @@ model KpiDefinition {
 
 /// Seuils métier configurables (D-005) — valeurs provisoires tant que non homologuées.
 model ThresholdSetting {
-  revision Int @default(1)
+  revision    Int      @default(1)
   id          String   @id @default(uuid()) @db.Uuid
   code        String   @unique
   value       Int

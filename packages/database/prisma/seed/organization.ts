@@ -55,6 +55,19 @@ export async function seedOrganization(prisma: PrismaClient) {
       });
     }
   }
+  await prisma.$queryRaw`
+    SELECT setval(
+      'agency_code_seq',
+      GREATEST(
+        (SELECT last_value FROM agency_code_seq),
+        COALESCE(MAX((substring(code FROM '^AG-([0-9]+)$'))::bigint), 0),
+        1
+      ),
+      (SELECT is_called FROM agency_code_seq)
+        OR COALESCE(MAX((substring(code FROM '^AG-([0-9]+)$'))::bigint), 0) > 0
+    )
+    FROM "Agency"
+  `;
 }
 
 export async function seedSecurity(prisma: PrismaClient) {

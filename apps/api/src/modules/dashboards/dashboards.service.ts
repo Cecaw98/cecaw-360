@@ -8,6 +8,7 @@ import {
   type KpiCode,
   type KpiQuery,
   type KpiResult,
+  DEMO_SUPERVISION_OBJECTIVE_REFERENCES,
   LATE_ELIGIBLE,
   type OverviewResponse,
   PROMISE_STATUSES,
@@ -32,6 +33,32 @@ export class DashboardsService {
     private readonly kpis: KpisService,
     private readonly recovery: Pick<RecoveryService, 'coverageFor' | 'breakdown'>,
   ) {}
+
+  async supervisionObjectives(user: AuthUser, month: string) {
+    const { agencyIds } = await this.kpis.scopeOf(user, { codes: [] });
+    // Une journée peut comprendre plusieurs rapports pour plusieurs commerciales.
+    return this.prisma.$queryRaw<
+      { id: string; name: string; monthly: number; annual: number; scheduledDays: number }[]
+    >`
+      WITH days AS (
+        SELECT DISTINCT r."authorId", (r."startedAtDevice" AT TIME ZONE 'Africa/Douala')::date AS day
+        FROM "Report" r JOIN "Mission" m ON m.id=r."missionId"
+        JOIN "MissionType" t ON t.id=m."missionTypeId"
+        WHERE t.code='MOBILE_SAVINGS_SUPERVISION' AND r.status='SUBMITTED'
+          AND m."agencyId" = ANY(${agencyIds}::uuid[])
+          AND r."startedAtDevice" >= (${month.slice(0, 4) + '-01-01'}::date::timestamp AT TIME ZONE 'Africa/Douala')
+          AND r."startedAtDevice" < ((${month.slice(0, 4) + '-01-01'}::date + interval '1 year') AT TIME ZONE 'Africa/Douala')
+      )
+      SELECT u.id, concat_ws(' ', u."firstName",u."lastName") AS name,
+        count(d.day) FILTER (WHERE to_char(d.day,'YYYY-MM')=${month})::int AS monthly,
+        count(d.day)::int AS annual,
+        count(d.day) FILTER (WHERE to_char(d.day,'YYYY-MM')=${month}
+          AND extract(isodow from d.day) = ANY(${[...DEMO_SUPERVISION_OBJECTIVE_REFERENCES.isoWeekdays]}::int[]))::int AS "scheduledDays"
+      FROM "User" u JOIN "UserRole" ur ON ur."userId"=u.id JOIN "Role" role ON role.id=ur."roleId"
+      LEFT JOIN days d ON d."authorId"=u.id
+      WHERE role.code='SUPERVISEUR' AND (d.day IS NOT NULL OR (u.active AND u."agencyId"=ANY(${agencyIds}::uuid[])))
+      GROUP BY u.id ORDER BY name,u.id`;
+  }
 
   private header(s: Scope) {
     return {

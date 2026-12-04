@@ -83,6 +83,7 @@ interface Analysis {
 }
 
 const REJECT = {
+  INVALID_COLLECTOR: 'Le collecteur exige une source AUXOBANK, un code et un nom.',
   DUPLICATE_IN_FILE: 'Identifiant présent plusieurs fois dans le fichier (ligne ignorée).',
   UNKNOWN_AGENCY: 'Code d’agence inconnu.',
   AGENCY_OUT_OF_SCOPE: 'Agence hors de votre périmètre.',
@@ -184,6 +185,11 @@ export class ImportsService {
         const found = existing.get(v.identifiant_client!);
         if (!agencyId) out(row, 'UNKNOWN_AGENCY', null);
         else if (!scope.has(agencyId)) out(row, 'AGENCY_OUT_OF_SCOPE', agencyId);
+        else if (
+          (v.code_collecteur || v.nom_collecteur) &&
+          (source !== 'AUXOBANK' || !v.code_collecteur || !v.nom_collecteur)
+        )
+          out(row, 'INVALID_COLLECTOR', agencyId);
         else if (found && found.agencyId !== agencyId) out(row, 'AGENCY_CHANGED', found.agencyId);
         else if (found?.sourceSnapshotAt && found.sourceSnapshotAt > snapshot)
           out(row, 'STALE_DATA', agencyId);
@@ -519,6 +525,9 @@ export class ImportsService {
       if (op.entity === 'CLIENT') {
         const data = {
           displayName: op.v.nom!,
+          ...(op.v.code_collecteur
+            ? { collectorCode: op.v.code_collecteur, collectorName: op.v.nom_collecteur! }
+            : {}),
           clientType: op.v.type_client!,
           phone: op.v.telephone ?? null,
           status: op.v.statut!,

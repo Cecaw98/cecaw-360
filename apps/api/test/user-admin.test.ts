@@ -26,7 +26,6 @@ const send = (s: Session | null, url: string, payload: unknown, method: 'POST' |
 
 async function createAgent(n: number) {
   const res = await send(ait, '/api/v1/admin/users', {
-    employeeCode: `TST-${run}-${n}`,
     firstName: 'Test',
     lastName: `Agent ${n}`,
     email: `tst-${run.toLowerCase()}-${n}@demo.cecaw.invalid`,
@@ -78,6 +77,7 @@ describe('administration des utilisateurs', () => {
 
   it('création : mot de passe provisoire utilisable, jamais journalisé ; doublons et règles', async () => {
     const created = await createAgent(1);
+    expect(created.user.employeeCode).toMatch(/^EMP-\d{6,}$/);
     expect(created.temporaryPassword).toHaveLength(16);
     const session = await login(ctx.app, created.user.employeeCode, created.temporaryPassword);
     expect(session.cookies).toBeTruthy();
@@ -87,8 +87,8 @@ describe('administration des utilisateurs', () => {
     expect(JSON.stringify(ev.afterJson)).not.toContain(created.temporaryPassword);
     expect(ev.agencyId).toBe(ag01);
 
-    const dup = await send(ait, '/api/v1/admin/users', {
-      employeeCode: created.user.employeeCode,
+    const suppliedCode = await send(ait, '/api/v1/admin/users', {
+      employeeCode: 'EMP-999999',
       firstName: 'X',
       lastName: 'Y',
       email: `autre-${run.toLowerCase()}@demo.cecaw.invalid`,
@@ -96,11 +96,20 @@ describe('administration des utilisateurs', () => {
       agencyId: ag01,
       scopeAgencyIds: [ag01],
     });
-    expect(dup.statusCode).toBe(409);
+    expect(suppliedCode.statusCode).toBe(400);
+
+    const duplicateEmail = await send(ait, '/api/v1/admin/users', {
+      firstName: 'X',
+      lastName: 'Y',
+      email: `tst-${run.toLowerCase()}-1@demo.cecaw.invalid`,
+      roles: ['AGENT_TERRAIN'],
+      agencyId: ag01,
+      scopeAgencyIds: [ag01],
+    });
+    expect(duplicateEmail.statusCode).toBe(409);
 
     // Rôle limité à « sa propre agence » sans agence de rattachement : refusé.
     const noHome = await send(ait, '/api/v1/admin/users', {
-      employeeCode: `TST-${run}-NH`,
       firstName: 'X',
       lastName: 'Y',
       email: `nh-${run.toLowerCase()}@demo.cecaw.invalid`,
@@ -113,7 +122,6 @@ describe('administration des utilisateurs', () => {
 
     // Agence de rattachement absente du périmètre : refus de validation.
     const incoherent = await send(ait, '/api/v1/admin/users', {
-      employeeCode: `TST-${run}-IC`,
       firstName: 'X',
       lastName: 'Y',
       email: `ic-${run.toLowerCase()}@demo.cecaw.invalid`,
@@ -124,7 +132,6 @@ describe('administration des utilisateurs', () => {
     expect(incoherent.statusCode).toBe(400);
 
     const notAllowed = await send(adf, '/api/v1/admin/users', {
-      employeeCode: `TST-${run}-AF`,
       firstName: 'X',
       lastName: 'Y',
       email: `af-${run.toLowerCase()}@demo.cecaw.invalid`,
@@ -133,6 +140,27 @@ describe('administration des utilisateurs', () => {
       scopeAgencyIds: [ag01],
     });
     expect(notAllowed.statusCode).toBe(403);
+  });
+
+  it('attribue automatiquement des matricules croissants et refuse un matricule fourni', async () => {
+    const first = await createAgent(100);
+    const second = await createAgent(101);
+    expect(first.user.employeeCode).toMatch(/^EMP-\d{6,}$/);
+    expect(second.user.employeeCode).toMatch(/^EMP-\d{6,}$/);
+    expect(Number(second.user.employeeCode.slice(4))).toBeGreaterThan(
+      Number(first.user.employeeCode.slice(4)),
+    );
+
+    const supplied = await send(ait, '/api/v1/admin/users', {
+      employeeCode: 'EMP-999999',
+      firstName: 'Test',
+      lastName: 'Matricule fourni',
+      email: `supplied-${run.toLowerCase()}@demo.cecaw.invalid`,
+      roles: ['AGENT_TERRAIN'],
+      agencyId: ag01,
+      scopeAgencyIds: [ag01],
+    });
+    expect(supplied.statusCode).toBe(400);
   });
 
   it('désactivation : sessions révoquées immédiatement ; réactivation motivée', async () => {

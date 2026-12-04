@@ -504,3 +504,28 @@ Demande utilisateur du 02/12/2026, d’après une référence de fenêtre d’ai
 - Guides et liens filtrés par plateforme, état de connexion et habilitations du compte. Cette présentation ne remplace pas les contrôles API. Le catalogue n’intègre aucune donnée client, aucun secret et aucune recherche métier.
 - Fermeture par la croix, Échap ou le fond ; navigation Tab/Shift+Tab contenue dans la modale et retour au déclencheur. Ouverture sans effacer la saisie de la page. Sur mobile, la bulle est placée au-dessus du menu et la fenêtre s’adapte au petit écran.
 - Les liens utilisent les routeurs de chaque application et le contexte est remis à jour après navigation. L’aide déjà chargée reste consultable hors réseau sur mobile. Aucun bouton de signalement factice et aucun envoi de message à un tiers ne sont ajoutés.
+
+## D-046 — Grille de supervision des sorties Épargne mobile
+
+Demande utilisateur dans le suivi des tâches du tableau de bord, après validation du flux existant `MOBILE_SAVINGS_SUPERVISION`.
+
+- La sélection de clients de la mission constitue la population ciblée. Chaque client conserve un résultat distinct : `CHECKED`, `ABSENT` ou sans résultat (`NON VISITÉ`). Une absence ne signifie jamais qu’un client n’a pas été visité.
+- La version 3 de `FORM_MOBILE_SAVINGS_CONTROL` ajoute le compteur non visité ; elle est attachée seulement aux missions comportant des clients ciblés. Les sorties sans grille (missions historiques non démarrées et sorties spontanées) restent en v2. Les effectifs ciblé, contrôlé, absent et non visité sont calculés depuis les lignes `SupervisionStop`, affichés sans saisie manuelle et vérifiés côté API avant soumission. Les motifs d’absence concernent les clients marqués absents ; anomalies et recommandations restent des constats rédigés par le superviseur.
+- Toute réponse de passage porte une clé `Idempotency-Key`, conserve l’heure du terminal, de réception et de synchronisation ainsi que l’indicateur hors connexion, et génère un événement d’audit. Un résultat déjà enregistré ne peut pas être remplacé par un résultat différent.
+- Les versions 1 et 2 ainsi que les rapports déjà soumis restent inchangés. La lecture et l’écriture des passages restent limitées à l’agent affecté et au périmètre de son agence. Aucune qualification automatique de fraude n’est ajoutée.
+
+## D-047 — Repères provisoires des sorties des superviseurs
+
+Demande utilisateur dans le suivi des tâches du tableau de bord. Les valeurs d’objectif présentes dans l’écran sont provisoires et ne constituent pas une règle métier homologuée.
+
+- À titre de démonstration seulement, l’écran affiche les repères de 8 sorties par mois et 96 par année, ainsi qu’un décompte séparé des journées du mardi ou du jeudi. Ces repères ne déclenchent ni contrôle, ni alerte, ni décision sur un collaborateur.
+- Le calcul de démonstration compte au plus une sortie par superviseur et par date locale de début de visite (`Africa/Douala`) lorsqu’un rapport `MOBILE_SAVINGS_SUPERVISION` est soumis. Le mois sélectionné est affiché séparément du total de l’année civile ; le mardi/jeudi ne concerne que le mois sélectionné.
+- Les repères et le décompte des jours sont centralisés dans `packages/shared`. Leur emploi opérationnel attend une validation métier explicite ; ils ne sont pas présentés comme des objectifs officiels.
+
+## D-048 — Synthèse mensuelle des KPI à l’écran
+
+Demande utilisateur dans le suivi des tâches du tableau de bord ; périmètre confirmé le 2026-12-04.
+
+- La vue « Rapport mensuel » réutilise exclusivement K01–K10 et leur API existante. Elle ne crée ni indicateur, ni snapshot de rapport, ni export PDF/CSV.
+- Le mois civil est sélectionné par l’utilisateur ; ses bornes sont calculées en heure locale `Africa/Douala` (début inclus, début du mois suivant exclu). Les filtres existants et le périmètre d’agence appliqué par l’API restent actifs.
+- Les états « DONNÉES NON DISPONIBLES » et « NON CALCULABLE », les formules, sources, numérateurs et dénominateurs restent ceux des KPI existants.

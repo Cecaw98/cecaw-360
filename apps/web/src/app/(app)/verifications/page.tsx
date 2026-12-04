@@ -1,8 +1,14 @@
 'use client';
 
-import { CONCLUSION_LABELS, MISSION_STATUS_LABELS, formatDateTimeDouala } from '@cecaw/shared';
+import {
+  COUNTER_VERIFICATION_STATUSES,
+  CONCLUSION_LABELS,
+  MISSION_STATUS_LABELS,
+  formatDateTimeDouala,
+} from '@cecaw/shared';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/form-controls';
@@ -10,11 +16,23 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui/states';
 import { OVERALL_LABELS, OVERALL_TONE, useVerifications } from '@/features/verifications/api';
 
-export default function VerificationsPage() {
-  const [status, setStatus] = useState('');
-  const [overall, setOverall] = useState('');
+function VerificationsList() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const status =
+    COUNTER_VERIFICATION_STATUSES.find((candidate) => candidate === params.get('status')) ?? '';
+  const overall =
+    Object.keys(OVERALL_LABELS).find((candidate) => candidate === params.get('overall')) ?? '';
   const [page, setPage] = useState(1);
   const list = useVerifications({ status, overall, page });
+  const setFilter = (key: 'status' | 'overall', value: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.delete('page');
+    setPage(1);
+    router.replace(`/verifications?${next.toString()}`);
+  };
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
@@ -27,8 +45,7 @@ export default function VerificationsPage() {
           aria-label="Avancement"
           value={status}
           onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
+            setFilter('status', e.target.value);
           }}
         >
           <option value="">Toutes</option>
@@ -39,8 +56,7 @@ export default function VerificationsPage() {
           aria-label="Résultat"
           value={overall}
           onChange={(e) => {
-            setOverall(e.target.value);
-            setPage(1);
+            setFilter('overall', e.target.value);
           }}
         >
           <option value="">Tous résultats</option>
@@ -142,5 +158,13 @@ export default function VerificationsPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function VerificationsPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <VerificationsList />
+    </Suspense>
   );
 }

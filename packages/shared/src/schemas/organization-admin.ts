@@ -1,15 +1,6 @@
 import { z } from 'zod';
 export const agencyCreateSchema = z
   .object({
-    code: z
-      .string()
-      .trim()
-      .min(2)
-      .max(30)
-      .regex(
-        /^[A-Z0-9][A-Z0-9_-]+$/,
-        'Code : majuscules, chiffres, tirets et underscores uniquement.',
-      ),
     name: z.string().trim().min(3).max(150),
     regionId: z.uuid(),
     city: z.string().trim().max(120).optional(),

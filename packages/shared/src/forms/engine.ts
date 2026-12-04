@@ -34,6 +34,7 @@ export interface FormField {
   options?: readonly FormOption[];
   min?: number;
   max?: number;
+  readOnly?: boolean;
   /** Champ affiché et exigé seulement si un autre champ a la valeur indiquée. */
   showIf?: { field: string; equals: string | boolean };
 }

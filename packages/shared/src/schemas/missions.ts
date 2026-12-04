@@ -10,6 +10,13 @@ import { paginationQuerySchema } from './common';
 import { counterVerificationContextSchema } from './verifications';
 
 const isoDateTime = z.iso.datetime({ offset: true, error: 'Date et heure invalides.' });
+export const supervisionStopRecordSchema = z.object({
+  outcome: z.enum(['CHECKED', 'ABSENT']),
+  recordedAtDevice: isoDateTime,
+  offline: z.boolean(),
+});
+export type SupervisionStopRecordInput = z.infer<typeof supervisionStopRecordSchema>;
+
 const reason = z
   .string({ error: 'Un motif est obligatoire.' })
   .trim()
@@ -38,6 +45,8 @@ const END_AFTER_START = {
 
 export const missionCreateSchema = z
   .object({
+    collectorCode: z.string().trim().min(1).max(64).optional(),
+    clientIds: z.array(z.uuid()).min(1).max(500).optional(),
     missionTypeId: z.uuid({ error: 'Type de mission requis.' }),
     title: z.string().trim().min(3, 'Objet requis (3 caractères minimum).').max(160),
     description: z.string().trim().max(2000).optional(),
@@ -188,6 +197,17 @@ export const duplicateWarningSchema = z.object({
 export type DuplicateWarning = z.infer<typeof duplicateWarningSchema>;
 
 export const missionDetailSchema = missionSummarySchema.extend({
+  supervisionStops: z
+    .array(
+      z.object({
+        clientId: z.uuid(),
+        name: z.string(),
+        collectorName: z.string(),
+        outcome: z.enum(['CHECKED', 'ABSENT']).nullable(),
+        visitedAt: z.string().nullable(),
+      }),
+    )
+    .optional(),
   description: z.string().nullable(),
   zone: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   spontaneousReason: z.string().nullable(),

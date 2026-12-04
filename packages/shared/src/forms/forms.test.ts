@@ -73,3 +73,81 @@ describe('Formulaires versionnés (§4.9)', () => {
     );
   });
 });
+
+it('supervision v2 : contrôle la couverture et les motifs sans modifier la v1', () => {
+  const code = 'FORM_MOBILE_SAVINGS_CONTROL';
+  const legacy = {
+    visitOutcome: 'DONE',
+    personMet: 'CLIENT',
+    observations: 'Contrôle',
+    collectorMet: true,
+    booksChecked: 3,
+    discrepanciesFound: false,
+  };
+  expect(payloadSchema(getForm(code, 1)!, 'submit').safeParse(legacy).success).toBe(true);
+  const schema = payloadSchema(getForm(code, 2)!, 'submit');
+  const report = {
+    ...legacy,
+    commercialName: 'Agent test',
+    activityZone: 'Centre',
+    controlType: 'Terrain',
+    documentsUsed: 'Carnets',
+    portfolioTotal: 10,
+    clientsTargeted: 5,
+    clientsChecked: 4,
+    clientsAbsent: 1,
+    absenceReasons: 'Client en déplacement',
+    majorFindings: 'Aucune',
+    minorFindings: 'Aucune',
+    commercialRecommendations: 'Poursuivre les contrôles',
+    agencyRecommendations: 'Suivre les absences',
+  };
+  expect(schema.safeParse(report).success).toBe(true);
+  for (const change of [
+    { clientsChecked: 3 },
+    { portfolioTotal: 4 },
+    { clientsChecked: 4.5 },
+    { absenceReasons: '' },
+  ]) {
+    expect(schema.safeParse({ ...report, ...change }).success).toBe(false);
+  }
+});
+
+it('supervision v3 : distingue les absents des clients non visités et calcule les effectifs', () => {
+  const definition = getForm('FORM_MOBILE_SAVINGS_CONTROL', 3)!;
+  const payload = {
+    visitOutcome: 'DONE',
+    personMet: 'CLIENT',
+    observations: 'Contrôle',
+    collectorMet: true,
+    booksChecked: 3,
+    discrepanciesFound: false,
+    commercialName: 'Agent test',
+    activityZone: 'Centre',
+    controlType: 'Terrain',
+    documentsUsed: 'Carnets',
+    portfolioTotal: 10,
+    clientsTargeted: 5,
+    clientsChecked: 3,
+    clientsAbsent: 1,
+    clientsNotVisited: 1,
+    absenceReasons: 'Client en déplacement',
+    majorFindings: 'Aucune',
+    minorFindings: 'Aucune',
+    commercialRecommendations: 'Poursuivre les contrôles',
+    agencyRecommendations: 'Suivre les absences',
+  };
+  expect(payloadSchema(definition, 'submit').safeParse(payload).success).toBe(true);
+  expect(
+    payloadSchema(definition, 'submit').safeParse({ ...payload, clientsNotVisited: 0 }).success,
+  ).toBe(false);
+  expect(
+    definition.fields
+      .filter((field) =>
+        ['clientsTargeted', 'clientsChecked', 'clientsAbsent', 'clientsNotVisited'].includes(
+          field.code,
+        ),
+      )
+      .every((field) => field.readOnly),
+  ).toBe(true);
+});

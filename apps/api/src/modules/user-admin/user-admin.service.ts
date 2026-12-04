@@ -20,6 +20,7 @@ import {
   type UserRolesUpdateInput,
   type UserScopeUpdateInput,
   grantedScope,
+  formatEmployeeCode,
   rolesRequireHomeAgency,
 } from '@cecaw/shared';
 import { AppError, forbidden, notFound } from '../../lib/errors.js';
@@ -197,24 +198,22 @@ export class UserAdminService {
   async create(actor: AuthUser, input: UserCreateInput, meta: AdminMeta): Promise<UserCreated> {
     const allowed = this.agencies(actor, 'manage');
     await this.assertScope(this.prisma, allowed, input.roles, input.agencyId, input.scopeAgencyIds);
-    const clash = await this.prisma.user.findFirst({
-      where: { OR: [{ employeeCode: input.employeeCode }, { email: input.email }] },
+    const clash = await this.prisma.user.findUnique({
+      where: { email: input.email },
       select: { employeeCode: true },
     });
-    if (clash)
-      throw new AppError(
-        'CONFLICT',
-        clash.employeeCode === input.employeeCode
-          ? 'Ce matricule est déjà utilisé.'
-          : 'Cette adresse e-mail est déjà utilisée.',
-      );
+    if (clash) throw new AppError('CONFLICT', 'Cette adresse e-mail est déjà utilisée.');
     // Mot de passe provisoire : remis une fois à l'administrateur, jamais stocké en clair.
     const temporaryPassword = randomBytes(12).toString('base64url');
     const passwordHash = await hashPassword(temporaryPassword);
     const id = await this.prisma.$transaction(async (tx) => {
+      const sequence = await tx.$queryRaw<{ n: bigint }[]>`
+        SELECT nextval('user_employee_code_seq') AS n
+      `;
+      const employeeCode = formatEmployeeCode(sequence[0]!.n);
       const user = await tx.user.create({
         data: {
-          employeeCode: input.employeeCode,
+          employeeCode,
           firstName: input.firstName,
           lastName: input.lastName,
           email: input.email,
@@ -234,7 +233,7 @@ export class UserAdminService {
         entityId: user.id,
         agencyId: input.agencyId,
         after: {
-          employeeCode: input.employeeCode,
+          employeeCode,
           roles: input.roles,
           agencyId: input.agencyId,
           scopeAgencyIds: input.scopeAgencyIds,

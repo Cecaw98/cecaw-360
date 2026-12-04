@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { useAgencies, useCreateUser } from './api';
 import { RolesField, ScopeFields } from './user-fields';
 
-const EMPTY = { employeeCode: '', firstName: '', lastName: '', email: '', phone: '' };
+const EMPTY = { firstName: '', lastName: '', email: '', phone: '' };
 
 export function CreateUserForm({
   onClose,
@@ -36,13 +36,11 @@ export function CreateUserForm({
       <Input
         id={`new-${name}`}
         type={type}
-        minLength={name === 'employeeCode' ? 3 : undefined}
-        maxLength={name === 'employeeCode' ? 20 : undefined}
         value={identity[name]}
         onChange={(e) =>
           setIdentity({
             ...identity,
-            [name]: name === 'employeeCode' ? e.target.value.toUpperCase() : e.target.value,
+            [name]: e.target.value,
           })
         }
       />
@@ -116,12 +114,14 @@ export function CreateUserForm({
           }}
         >
           <div className="grid gap-3 md:grid-cols-3">
-            {field('employeeCode', 'Matricule')}
             {field('firstName', 'Prénom')}
             {field('lastName', 'Nom')}
             {field('email', 'Adresse e-mail', 'email')}
             {field('phone', 'Téléphone (facultatif)', 'tel')}
           </div>
+          <p className="text-sm text-cecaw-gray-700">
+            Le matricule est généré automatiquement à la création du compte.
+          </p>
           <RolesField value={roles} onChange={setRoles} />
           {agencies.data && (
             <ScopeFields

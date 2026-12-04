@@ -394,7 +394,6 @@ describe('clients, prêts et habilitations', () => {
   });
   it('modifie les coordonnées et réinitialise le mot de passe sans le journaliser, en révoquant les sessions', async () => {
     const created = await send(admin, '/api/v1/admin/users', {
-      employeeCode: `FW-${stamp.slice(0, 10).toUpperCase()}`,
       firstName: 'Fictif',
       lastName: 'Recette',
       email: `${stamp}@demo.cecaw.invalid`,

@@ -156,6 +156,13 @@ export const THRESHOLDS: Readonly<Record<ThresholdCode, ThresholdDefinition>> = 
 
 export const PROVISIONAL_THRESHOLD_NOTICE = 'Valeur provisoire, non homologuée par CECAW.';
 
+/** Repères de démonstration uniquement, en attente d'une validation métier. */
+export const DEMO_SUPERVISION_OBJECTIVE_REFERENCES = {
+  monthly: 8,
+  annual: 96,
+  isoWeekdays: [2, 4],
+} as const;
+
 /** Libellés affichés pour les KPI non calculables (règle 8). */
 export const KPI_STATUS_LABELS = {
   OK: 'Calculé',

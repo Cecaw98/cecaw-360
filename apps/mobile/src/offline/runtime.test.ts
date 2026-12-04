@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { open } from './crypto';
 import { db, keyProvider, purgeLocalData } from './db';
 import { enqueue } from './outbox';
+import { readSupervisionOutcomes, recordSupervisionStop } from './execution';
 import {
   ensureLocalOwner,
   requestSync,
@@ -41,6 +43,36 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 describe('synchronisation automatique et identité', () => {
+  it('conserve le résultat d’un passage hors connexion et sa clé de rejeu', async () => {
+    nav.onLine = false;
+    const visit = {
+      missionId: 'mission-test',
+      missionReference: 'MIS-DEMO-001',
+      startOpId: 'start-op',
+    } as Parameters<typeof recordSupervisionStop>[0];
+    await recordSupervisionStop(visit, 'client-test', 'ABSENT');
+
+    const operation = await db.outbox.orderBy('createdAt').last();
+    expect(operation).toMatchObject({
+      type: 'SUPERVISION_STOP',
+      path: '/missions/mission-test/supervision-stops/client-test',
+      dependsOn: ['start-op'],
+      status: 'PENDING_SYNC',
+    });
+    expect(operation?.idempotencyKey).toMatch(/^[a-f0-9-]{36}$/);
+    const payload = await open<{
+      outcome: string;
+      recordedAtDevice: string;
+      offline: boolean;
+    }>(keyProvider, operation!.payload);
+    expect(payload).toEqual({
+      outcome: 'ABSENT',
+      recordedAtDevice: operation!.recordedAtDevice,
+      offline: true,
+    });
+    expect(await readSupervisionOutcomes([operation!])).toEqual({ 'client-test': 'ABSENT' });
+  });
+
   it('programme le service worker même hors réseau, puis envoie automatiquement au retour', async () => {
     const op = await pending();
     nav.onLine = false;

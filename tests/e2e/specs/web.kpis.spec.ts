@@ -37,5 +37,13 @@ test('la Direction consulte les dix indicateurs, calculés depuis la base', asyn
   await expect(page.getByLabel(/^K01 — /)).toContainText('NON CALCULABLE');
   await expect(page.getByLabel(/^K09 — /)).toContainText('DONNÉES NON DISPONIBLES');
   await expect(page.getByLabel(/^K01 — /)).not.toContainText('0 %');
+
+  await page.getByRole('button', { name: 'Rapport mensuel' }).click();
+  await expect(page.getByRole('heading', { name: 'Rapport mensuel' })).toBeVisible();
+  const monthInput = page.getByLabel('Mois du rapport');
+  await monthInput.fill('2024-02');
+  await expect(monthInput).toHaveValue('2024-02');
+  await expect(page.getByLabel(/^K01 — /)).toContainText('01/02/2024');
+  await expect(page.getByLabel(/^K01 — /)).toContainText('01/03/2024');
   await api.dispose();
 });

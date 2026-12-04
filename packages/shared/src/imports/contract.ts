@@ -52,6 +52,21 @@ const SOURCE_LABEL =
 
 export const IMPORT_COLUMNS: Record<ImportEntityType, Record<string, ColumnSpec>> = {
   CLIENT: {
+    code_collecteur: {
+      required: false,
+      kind: 'text',
+      max: 64,
+      description:
+        'Identifiant du collecteur AUXOBANK dans cette agence. Fournir également le nom.',
+      example: 'COL-001',
+    },
+    nom_collecteur: {
+      required: false,
+      kind: 'text',
+      max: 160,
+      description: 'Nom du collecteur AUXOBANK propriétaire du portefeuille.',
+      example: 'Collectrice exemple',
+    },
     identifiant_client: {
       required: true,
       kind: 'text',
@@ -494,7 +509,12 @@ export function buildImportTemplate(
   format: ImportFormat,
   options: { example: boolean },
 ): ImportTemplate {
-  const columns = Object.entries(IMPORT_COLUMNS[entity]);
+  const columns = Object.entries(IMPORT_COLUMNS[entity]).map(
+    ([name, column]): [string, ColumnSpec] =>
+      ['code_collecteur', 'nom_collecteur'].includes(name)
+        ? [name, { ...column, example: '' }]
+        : [name, column],
+  );
   const base = `MODELE_${TEMPLATE_SLUG[entity]}`;
   if (format === 'CSV') {
     const lines = [
